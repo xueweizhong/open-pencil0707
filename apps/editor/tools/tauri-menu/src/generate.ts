@@ -8,7 +8,7 @@ import {
   APP_MENU_SCHEMA
 } from '@/app/shell/menu/schema'
 import type { AppMenuEntry, AppMenuGroupSchema } from '@/app/shell/menu/schema'
-import { shortcutTokenToAccelerator } from '@/app/shell/menu/shortcut'
+import { appMenuAccelerator } from '@/app/shell/menu/shortcut'
 
 const nativeLocale = 'zh-cn'
 const menuMessages = JSON.parse(
@@ -37,13 +37,24 @@ function translatedEntryLabel(entry: AppMenuEntry): string {
   return key ? (menuMessages[key] ?? entry.label) : entry.label
 }
 
+function nativeAccelerator(entry: AppMenuEntry): string | undefined {
+  if (entry.type === 'separator') return undefined
+  const accelerator = entry.accelerator ?? appMenuAccelerator(entry.id)
+  if (!accelerator) return undefined
+  return /(^|\+)(CmdOrCtrl|CommandOrControl|Ctrl|Control|Command|Cmd|Super|Meta|Alt)(\+|$)/.test(
+    accelerator
+  )
+    ? accelerator
+    : undefined
+}
+
 function cleanEntry(entry: AppMenuEntry): unknown | null {
   if (!isNativeVisible(entry)) return null
   if (entry.type === 'separator') return { type: 'separator' }
   return {
     id: entry.id,
     label: translatedEntryLabel(entry),
-    accelerator: entry.accelerator ?? shortcutTokenToAccelerator(entry.shortcut),
+    accelerator: nativeAccelerator(entry),
     checkbox: entry.checkbox,
     sub: entry.sub?.map(cleanEntry).filter(Boolean)
   }

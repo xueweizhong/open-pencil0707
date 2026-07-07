@@ -9,6 +9,8 @@ import AppearanceSection from './properties/AppearanceSection.vue'
 import EffectsSection from './properties/EffectsSection.vue'
 import ExportSection from './properties/ExportSection.vue'
 import FillSection from './properties/FillSection.vue'
+import GaotuyaLogoSection from './properties/GaotuyaLogoSection.vue'
+import GaotuyaQRCodeSection from './properties/GaotuyaQRCodeSection.vue'
 import LayoutSection from './properties/LayoutSection/LayoutSection.vue'
 import PageSection from './properties/PageSection.vue'
 import PositionSection from './properties/PositionSection.vue'
@@ -28,6 +30,36 @@ const isComponentType = computed(() => {
   return t === 'COMPONENT' || t === 'COMPONENT_SET' || t === 'INSTANCE'
 })
 const { panels } = useI18n()
+const nodeTypeLabel = computed(() => {
+  switch (node.value?.type) {
+    case 'FRAME':
+      return panels.value.nodeFrame
+    case 'GROUP':
+      return panels.value.nodeGroup
+    case 'SECTION':
+      return panels.value.nodeSection
+    case 'RECTANGLE':
+      return panels.value.nodeRectangle
+    case 'ROUNDED_RECTANGLE':
+      return panels.value.nodeRoundedRectangle
+    case 'ELLIPSE':
+      return panels.value.nodeEllipse
+    case 'VECTOR':
+      return panels.value.nodeVector
+    case 'TEXT':
+      return panels.value.nodeText
+    case 'BOOLEAN_OPERATION':
+      return panels.value.nodeBooleanOperation
+    case 'COMPONENT':
+      return panels.value.component
+    case 'COMPONENT_SET':
+      return panels.value.componentSet
+    case 'INSTANCE':
+      return panels.value.nodeInstance
+    default:
+      return node.value?.type ?? ''
+  }
+})
 </script>
 
 <template>
@@ -68,7 +100,7 @@ const { panels } = useI18n()
       class="flex items-center gap-1.5 border-b border-border px-3 py-2"
     >
       <span class="text-[11px]" :class="isComponentType ? 'text-component' : 'text-muted'">{{
-        node.type
+        nodeTypeLabel
       }}</span>
       <span class="text-xs font-semibold">{{ node.name }}</span>
     </div>
@@ -98,6 +130,8 @@ const { panels } = useI18n()
 
     <PositionSection />
     <LayoutSection />
+    <GaotuyaLogoSection />
+    <GaotuyaQRCodeSection />
     <AppearanceSection />
     <TypographySection v-if="node.type === 'TEXT'" />
     <FillSection />

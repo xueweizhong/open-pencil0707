@@ -51,7 +51,7 @@ export interface ServerOptions {
   enableEval?: boolean
   mcpRoot?: string | null
   authToken?: string | null
-  corsOrigin?: string | null
+  corsOrigin?: string | string[] | null
 }
 
 export function startServer(options: ServerOptions = {}) {

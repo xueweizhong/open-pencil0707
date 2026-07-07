@@ -14,9 +14,12 @@
       "http://localhost:1420/*"
     ]
   },
-  "windows": ["main"],
+  "windows": ["main", "plugin-*"],
   "permissions": [
     "core:default",
+    "core:webview:allow-create-webview-window",
+    "core:window:allow-create",
+    "core:window:allow-start-dragging",
     "dialog:default",
     "opener:default",
     "fs:default",

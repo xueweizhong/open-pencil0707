@@ -7,6 +7,7 @@ import {
   copySelectionToTauriClipboard,
   pasteFromTauriClipboard
 } from '@/app/editor/clipboard/system'
+import { isHostAppActive } from '@/app/shell/host-activity'
 import { isEditing } from '@/app/shell/keyboard/focus'
 import { isTauri } from '@/app/tauri/env'
 
@@ -17,6 +18,7 @@ function cursorPosition(store: EditorStore) {
 
 export function bindEditorClipboard(store: EditorStore) {
   useEventListener(window, 'copy', (e: ClipboardEvent) => {
+    if (!isHostAppActive()) return
     if (isEditing(e)) return
     e.preventDefault()
     if (isTauri()) {
@@ -27,6 +29,7 @@ export function bindEditorClipboard(store: EditorStore) {
   })
 
   useEventListener(window, 'cut', (e: ClipboardEvent) => {
+    if (!isHostAppActive()) return
     if (isEditing(e)) return
     e.preventDefault()
     if (isTauri()) {
@@ -41,6 +44,7 @@ export function bindEditorClipboard(store: EditorStore) {
   })
 
   useEventListener(window, 'paste', (e: ClipboardEvent) => {
+    if (!isHostAppActive()) return
     if (isEditing(e)) return
     e.preventDefault()
 

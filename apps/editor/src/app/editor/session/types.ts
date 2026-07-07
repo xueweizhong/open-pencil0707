@@ -1,5 +1,6 @@
 import { createDefaultEditorState, type EditorState } from '@open-pencil/core/editor'
 
+import { loadAutosaveEnabledSetting } from '@/app/editor/session/autosave-storage'
 import type { NodeEditState } from '@/app/editor/vector-edit/types'
 
 export function createInitialAppEditorState(pageId: string): AppEditorState {
@@ -13,7 +14,7 @@ export function createInitialAppEditorState(pageId: string): AppEditorState {
     actionToast: null,
     mobileDrawerSnap: 'closed',
     clipboardHtml: '',
-    autosaveEnabled: false,
+    autosaveEnabled: loadAutosaveEnabledSetting(),
     cursorCanvasX: null,
     cursorCanvasY: null,
     nodeEditState: null,

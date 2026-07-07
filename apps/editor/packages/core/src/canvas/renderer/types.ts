@@ -1,6 +1,6 @@
 import type { VectorRegion, VectorVertex } from '@open-pencil/scene-graph'
 import type { Color, Rect, Vector } from '@open-pencil/scene-graph/primitives'
-import type { SnapGuide } from '@open-pencil/scene-graph/snap'
+import type { SmartSpacingOverlay, SnapGuide } from '@open-pencil/scene-graph/snap'
 
 import type { TextEditor } from '#core/text/editor'
 
@@ -19,6 +19,7 @@ export interface RenderOverlays {
   textEditor?: TextEditor | null
   marquee?: Rect | null
   snapGuides?: SnapGuide[]
+  smartSpacingOverlay?: SmartSpacingOverlay | null
   rotationPreview?: { nodeId: string; angle: number } | null
   dropTargetId?: string | null
   layoutInsertIndicator?: {

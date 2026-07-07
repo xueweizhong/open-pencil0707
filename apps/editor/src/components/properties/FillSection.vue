@@ -105,7 +105,13 @@ function updateFillHex(
               : 'text-surface'
           "
         >
-          {{ fillLabel(fill, activeNode ? fillCtx.getBoundVariable(activeNode.id, i) : undefined) }}
+          {{
+            fillLabel(
+              fill,
+              panels,
+              activeNode ? fillCtx.getBoundVariable(activeNode.id, i) : undefined
+            )
+          }}
         </span>
       </ColorStyleRow>
     </PanelSection>

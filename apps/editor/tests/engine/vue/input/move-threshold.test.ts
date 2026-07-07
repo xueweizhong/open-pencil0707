@@ -51,6 +51,27 @@ describe('selection move drag threshold', () => {
     expect(drag.dragStarted).toBe(true)
   })
 
+  test('commits the snapped preview position on mouse up', () => {
+    const { editor, drag, nodeId } = setupMoveDrag()
+    const pageId = editor.state.currentPageId
+    editor.graph.createNode('RECTANGLE', pageId, {
+      name: 'Snap target',
+      x: 100,
+      y: 20,
+      width: 100,
+      height: 80
+    })
+
+    handleMoveMove(drag, 102, 20, 100 + MOVE_DRAG_START_THRESHOLD_PX + 1, 200, editor)
+    expect(editor.graph.getNode(nodeId)?.x).toBe(100)
+
+    handleMoveUp(drag, editor)
+
+    const node = editor.graph.getNode(nodeId)
+    expect(node?.x).toBe(100)
+    expect(node?.y).toBe(20)
+  })
+
   test('removes duplicate created for alt-click without movement', () => {
     const editor = createEditor()
     const pageId = editor.state.currentPageId

@@ -6,8 +6,17 @@ import { useEditorCommands, useI18n } from '@open-pencil/vue'
 import { useEditorStore } from '@/app/editor/active-store'
 import { executeClipboardCommand } from '@/app/editor/clipboard/system'
 import { createSharedEditorMenuActions } from '@/app/shell/menu/editor-actions'
+import {
+  saveAsWithToast,
+  saveWithToast,
+  setAutosaveWithToast
+} from '@/app/shell/menu/save-feedback'
 import type { AppMenuActionItem, AppMenuEntry, AppMenuGroupSchema } from '@/app/shell/menu/schema'
-import { APP_MENU_GROUP_LABEL_KEYS, APP_MENU_ITEM_LABEL_KEYS, APP_MENU_SCHEMA } from '@/app/shell/menu/schema'
+import {
+  APP_MENU_GROUP_LABEL_KEYS,
+  APP_MENU_ITEM_LABEL_KEYS,
+  APP_MENU_SCHEMA
+} from '@/app/shell/menu/schema'
 import { appMenuShortcutLabel } from '@/app/shell/menu/shortcut'
 import { openFileDialog } from '@/app/shell/menu/use'
 import { useAppTheme } from '@/app/shell/theme'
@@ -50,8 +59,8 @@ export function useAppMenu() {
       void import('@/app/tabs').then((m) => m.createTab())
     },
     open: () => void openFileDialog(),
-    save: () => void store.saveFigFile(),
-    'save-as': () => void store.saveFigFileAs(),
+    save: () => void saveWithToast(store),
+    'save-as': () => void saveAsWithToast(store),
     'export-selection': () => exportSelection('png'),
     copy: () => void executeClipboardCommand(store, 'copy'),
     cut: () => void executeClipboardCommand(store, 'cut'),
@@ -87,7 +96,7 @@ export function useAppMenu() {
     switch (item.id) {
       case 'autosave':
         return (value: boolean) => {
-          store.state.autosaveEnabled = value
+          setAutosaveWithToast(store, value)
         }
       case 'profiler':
         return () => store.toggleProfiler()
@@ -104,7 +113,7 @@ export function useAppMenu() {
 
   function menuLabel(entry: AppMenuActionItem): string {
     const key = APP_MENU_ITEM_LABEL_KEYS[entry.id as keyof typeof APP_MENU_ITEM_LABEL_KEYS]
-    return key ? menu.value[key] : entry.label
+    return menu.value[key]
   }
 
   function buildEntry(entry: AppMenuEntry): MenuEntry | null {

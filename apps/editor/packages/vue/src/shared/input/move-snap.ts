@@ -36,18 +36,29 @@ export function applyMoveSnap(
   const parentAbs = !editor.isTopLevel(parentId)
     ? editor.graph.getAbsolutePosition(parentId)
     : { x: 0, y: 0 }
-  const absTargets = siblings.map((node) => ({
+  const absTargets: SceneNode[] = siblings.map((node) => ({
     ...node,
     x: node.x + parentAbs.x,
     y: node.y + parentAbs.y
   }))
+  const parentNode = !editor.isTopLevel(parentId) ? editor.graph.getNode(parentId) : null
+  if (parentNode && parentNode.width > 0 && parentNode.height > 0) {
+    absTargets.push({
+      ...parentNode,
+      x: parentAbs.x,
+      y: parentAbs.y
+    })
+  }
   const absBounds = {
     x: bounds.x + parentAbs.x,
     y: bounds.y + parentAbs.y,
     width: bounds.width,
     height: bounds.height
   }
-  const snap = computeSnap(editor.state.selectedIds, absBounds, absTargets)
+  const snap = computeSnap(editor.state.selectedIds, absBounds, absTargets, {
+    distributionTargetFilter: (node) => node.id !== parentId
+  })
   editor.setSnapGuides(snap.guides)
+  editor.setSmartSpacingOverlay(snap.smartSpacingOverlay)
   return { dx: dx + snap.dx, dy: dy + snap.dy }
 }

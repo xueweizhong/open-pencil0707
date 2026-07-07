@@ -344,10 +344,14 @@ export function makeImageFillLocalMatrix(
   let sx: number, sy: number, sw: number, sh: number
   if (scaleMode === 'FIT') {
     const scale = Math.min(node.width / imgW, node.height / imgH)
-    sw = imgW
-    sh = imgH
-    sx = -(node.width / scale - imgW) / 2
-    sy = -(node.height / scale - imgH) / 2
+    sw = node.width / scale
+    sh = node.height / scale
+    const extraX = Math.max(0, sw - imgW)
+    const extraY = Math.max(0, sh - imgH)
+    const horizontalAlignment = fill.horizontalAlignment ?? 'CENTER'
+    const verticalAlignment = fill.verticalAlignment ?? 'CENTER'
+    sx = horizontalAlignment === 'START' ? 0 : (horizontalAlignment === 'END' ? -extraX : -extraX / 2)
+    sy = verticalAlignment === 'START' ? 0 : (verticalAlignment === 'END' ? -extraY : -extraY / 2)
   } else {
     const scale = Math.max(node.width / imgW, node.height / imgH)
     sw = node.width / scale
@@ -400,8 +404,8 @@ export function applyImageFill(
   }
 
   const shader = img.makeShaderOptions(
-    r.ck.TileMode.Clamp,
-    r.ck.TileMode.Clamp,
+    scaleMode === 'FIT' ? r.ck.TileMode.Decal : r.ck.TileMode.Clamp,
+    scaleMode === 'FIT' ? r.ck.TileMode.Decal : r.ck.TileMode.Clamp,
     r.ck.FilterMode.Linear,
     r.ck.MipmapMode.Linear,
     localMatrix

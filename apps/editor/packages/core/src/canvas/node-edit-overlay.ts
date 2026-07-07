@@ -36,6 +36,17 @@ export interface NodeEditOverlayState {
 const BLUE = [0.23, 0.51, 0.96] as const
 const LIGHT_BLUE = [0.376, 0.647, 0.98] as const
 
+function invalidateLiveShapeCaches(r: SkiaRenderer, nodeId: string): void {
+  r.vectorPathCache.delete(nodeId)
+  r.vectorStrokePathCache.delete(nodeId)
+  r.fillGeometryCache.delete(nodeId)
+  r.strokeGeometryCache.delete(nodeId)
+  r.nodePictureCache.delete(nodeId)
+  for (const key of r.vectorStrokeOutlineCache.keys()) {
+    if (key.startsWith(`${nodeId}|`)) r.vectorStrokeOutlineCache.delete(key)
+  }
+}
+
 /** Compute set of vertices whose handles should be visible: selected vertices + vertices with selected handles + their direct neighbors */
 function computeHandleVisibleVertices(
   selectedVertexIndices: Set<number>,
@@ -152,10 +163,8 @@ function drawLiveShape(
   node.width = bounds.width
   node.height = bounds.height
 
-  // Invalidate cached paths so they're rebuilt from our live network
-  r.vectorPathCache.delete(nodeId)
-  r.fillGeometryCache.delete(nodeId)
-  r.strokeGeometryCache.delete(nodeId)
+  // Invalidate cached paths so they're rebuilt from our live network.
+  invalidateLiveShapeCaches(r, nodeId)
 
   // The overlay canvas is in screen space after panX/panY + zoom scaling.
   // renderShapeUncached expects a canvas translated to the node's local origin.
@@ -174,10 +183,8 @@ function drawLiveShape(
   node.width = origW
   node.height = origH
 
-  // Invalidate caches again so the original renders correctly after exit
-  r.vectorPathCache.delete(nodeId)
-  r.fillGeometryCache.delete(nodeId)
-  r.strokeGeometryCache.delete(nodeId)
+  // Invalidate caches again so the original renders correctly after exit.
+  invalidateLiveShapeCaches(r, nodeId)
 }
 
 // ---------------------------------------------------------------------------

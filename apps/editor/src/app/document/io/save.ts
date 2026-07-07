@@ -48,60 +48,69 @@ export function createSaveActions({
     setLastWriteTime
   })
 
+  async function buildVersionedFigFile() {
+    const version = state.sceneVersion
+    const data = await buildFigFile()
+    return { data, version }
+  }
+
   async function saveFigFile() {
     const filePath = getFilePath()
     const fileHandle = getFileHandle()
     const downloadName = getDownloadName()
     if (filePath || fileHandle) {
-      await writeFile(await buildFigFile())
+      const { data, version } = await buildVersionedFigFile()
+      await writeFile(data, version)
+      return true
     } else if (downloadName) {
       downloadBlob(new Uint8Array(await buildFigFile()), downloadName, 'application/octet-stream')
-    } else {
-      await saveFigFileAs()
+      return true
     }
+    return saveFigFileAs()
   }
 
   async function saveFigFileAs() {
-    const data = await buildFigFile()
+    const { data, version } = await buildVersionedFigFile()
 
     if (IS_TAURI) {
       const path = await chooseTauriFigSavePath()
-      if (!path) return
+      if (!path) return false
       setFilePath(path)
       setFileHandle(null)
       state.documentName = documentNameFromFigPath(path)
-      await writeFile(data)
+      await writeFile(data, version)
       startWatchingFile()
-      return
+      return true
     }
 
     if (hasDesktopHostBridge()) {
       const path = await chooseDesktopHostFigSavePath()
-      if (!path) return
+      if (!path) return false
       setFilePath(path)
       setFileHandle(null)
       state.documentName = documentNameFromFigPath(path)
-      await writeFile(data)
+      await writeFile(data, version)
       startWatchingFile()
-      return
+      return true
     }
 
     if (window.showSaveFilePicker) {
       const handle = await chooseBrowserFigSaveHandle()
-      if (!handle) return
+      if (!handle) return false
       setFileHandle(handle)
       setFilePath(null)
       state.documentName = documentNameFromFigPath(handle.name)
-      await writeFile(data)
+      await writeFile(data, version)
       startWatchingFile()
-      return
+      return true
     }
 
     const filename = prompt('Save as:', getDownloadName() ?? 'Untitled.fig')
-    if (!filename) return
+    if (!filename) return false
     setDownloadName(filename)
     state.documentName = documentNameFromFigPath(filename)
     downloadBlob(new Uint8Array(data), filename, 'application/octet-stream')
+    return true
   }
 
   return { saveFigFile, saveFigFileAs, writeFile }

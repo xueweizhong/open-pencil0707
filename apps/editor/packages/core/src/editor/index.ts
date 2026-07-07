@@ -9,5 +9,8 @@ export type {
   EditorEvents,
   EditorOptions,
   EditorState,
+  BuiltinTool,
+  ExtensionToolId,
   Tool
 } from './types'
+export type { ToolDrawHandler } from './shapes'

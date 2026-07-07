@@ -9,6 +9,7 @@ export function createOpenPencilAliases(rootDir: string) {
     { find: '@', replacement: resolve(rootDir, 'src') },
     { find: '#vue', replacement: resolve(rootDir, 'packages/vue/src') },
     { find: '#core', replacement: resolve(rootDir, 'packages/core/src') },
+    { find: '#plugins', replacement: resolve(rootDir, 'plugins') },
     { find: '#dom-css', replacement: resolve(rootDir, 'packages/dom-css/src') },
     {
       find: /^@open-pencil\/dom-css\/browser$/,

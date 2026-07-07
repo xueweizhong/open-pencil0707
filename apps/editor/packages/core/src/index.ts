@@ -241,7 +241,15 @@ export {
   type NearestResult,
   type NetworkNearestResult
 } from './vector/bezier'
-export { computeSelectionBounds, computeSnap, type SnapGuide } from '@open-pencil/scene-graph/snap'
+export {
+  computeSelectionBounds,
+  computeSmartSpacingOverlay,
+  computeSnap,
+  type SpacingExtension,
+  type SmartSpacingOverlay,
+  type SnapGuide,
+  type SpacingMeasurement
+} from '@open-pencil/scene-graph/snap'
 export { UndoManager, type UndoEntry, type UndoManagerOptions } from '@open-pencil/scene-graph/undo'
 export { TextEditor, type TextCaret, type TextEditorState } from './text/editor'
 export {

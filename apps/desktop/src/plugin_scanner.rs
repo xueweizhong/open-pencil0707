@@ -1,9 +1,11 @@
 use crate::plugin_manifest::parse_plugin_manifest;
+use percent_encoding::percent_decode_str;
 use serde::Serialize;
 use std::{
     fs,
     path::{Path, PathBuf},
 };
+use tauri::http::{header, Request, Response, StatusCode};
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -103,6 +105,96 @@ pub fn reveal_plugin_directory(app: tauri::AppHandle) -> Result<(), String> {
         crate::desktop_runtime::DirectoryKey::Plugins,
     )?;
     crate::desktop_runtime::reveal_in_finder(&plugins_root)
+}
+
+pub fn plugin_asset_response(app: &tauri::AppHandle, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
+    match read_plugin_asset(app, request.uri().path()) {
+        Ok((bytes, content_type)) => Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, content_type)
+            .body(bytes)
+            .unwrap_or_else(|_| text_response(StatusCode::INTERNAL_SERVER_ERROR, "插件资源响应失败。")),
+        Err((status, message)) => text_response(status, &message),
+    }
+}
+
+fn read_plugin_asset(
+    app: &tauri::AppHandle,
+    request_path: &str,
+) -> Result<(Vec<u8>, &'static str), (StatusCode, String)> {
+    let decoded = percent_decode_str(request_path.trim_start_matches('/'))
+        .decode_utf8()
+        .map_err(|_| (StatusCode::BAD_REQUEST, "插件资源路径非法。".to_string()))?;
+    let mut segments = decoded.split('/');
+    let plugin_id = segments
+        .next()
+        .filter(|value| is_safe_plugin_id(value))
+        .ok_or_else(|| (StatusCode::BAD_REQUEST, "插件 id 非法。".to_string()))?;
+    let relative_path = segments.collect::<Vec<_>>().join("/");
+    if relative_path.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, "插件资源路径不能为空。".to_string()));
+    }
+
+    let plugins_root = crate::desktop_runtime::configured_directory(
+        app,
+        crate::desktop_runtime::DirectoryKey::Plugins,
+    )
+    .map_err(|message| (StatusCode::INTERNAL_SERVER_ERROR, message))?;
+    let plugin_root = crate::desktop_runtime::resolve_inside_directory(&plugins_root, plugin_id)
+        .map_err(|message| (StatusCode::BAD_REQUEST, message))?;
+    let path = crate::desktop_runtime::resolve_inside_directory(&plugin_root, &relative_path)
+        .map_err(|message| (StatusCode::BAD_REQUEST, message))?;
+    let bytes = fs::read(path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            (StatusCode::NOT_FOUND, "插件资源不存在。".to_string())
+        } else {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("读取插件资源失败：{error}"),
+            )
+        }
+    })?;
+    Ok((bytes, content_type_for_path(&relative_path)))
+}
+
+fn is_safe_plugin_id(value: &str) -> bool {
+    !value.is_empty()
+        && value
+            .chars()
+            .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-')
+        && !value.starts_with('-')
+        && !value.ends_with('-')
+        && !value.contains("--")
+}
+
+fn content_type_for_path(path: &str) -> &'static str {
+    if path.ends_with(".html") {
+        "text/html; charset=utf-8"
+    } else if path.ends_with(".js") || path.ends_with(".mjs") {
+        "text/javascript; charset=utf-8"
+    } else if path.ends_with(".css") {
+        "text/css; charset=utf-8"
+    } else if path.ends_with(".json") {
+        "application/json; charset=utf-8"
+    } else if path.ends_with(".svg") {
+        "image/svg+xml; charset=utf-8"
+    } else if path.ends_with(".png") {
+        "image/png"
+    } else if path.ends_with(".jpg") || path.ends_with(".jpeg") {
+        "image/jpeg"
+    } else if path.ends_with(".webp") {
+        "image/webp"
+    } else {
+        "application/octet-stream"
+    }
+}
+
+fn text_response(status: StatusCode, message: &str) -> Response<Vec<u8>> {
+    Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, "text/plain; charset=utf-8")
+        .body(message.as_bytes().to_vec())
+        .unwrap()
 }
 
 #[cfg(test)]

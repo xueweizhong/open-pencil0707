@@ -17,6 +17,7 @@ import { resolveMediaUrl, uploadMediaFile, type UploadedFile } from "@/services/
 import { nanoid } from "nanoid";
 import { getDataUrlByteSize, readImageMeta } from "@/lib/image-utils";
 import { canvasThemes, type CanvasBackgroundMode } from "@/lib/canvas-theme";
+import { isHostAppActive } from "@/lib/host-app-context";
 import { UserStatusActions } from "@/components/layout/user-status-actions";
 import { useAssetStore } from "@/stores/use-asset-store";
 import { useThemeStore } from "@/stores/use-theme-store";
@@ -1477,6 +1478,7 @@ function InfiniteCanvasPage() {
 
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
+            if (!isHostAppActive()) return;
             if (
                 !shouldHandleCanvasPageShortcut({
                     target: event.target,
@@ -1530,10 +1532,13 @@ function InfiniteCanvasPage() {
 
             if (event.key === "Delete" || event.key === "Backspace") {
                 if (selectedNodeIdsRef.current.size) {
+                    event.preventDefault();
                     deleteNodes(new Set(selectedNodeIdsRef.current));
                 } else if (selectedConnectionId) {
+                    event.preventDefault();
                     deleteConnection(selectedConnectionId);
                 }
+                return;
             }
 
             if (event.key === "Escape") {
@@ -1559,6 +1564,7 @@ function InfiniteCanvasPage() {
 
     useEffect(() => {
         const handlePaste = (event: ClipboardEvent) => {
+            if (!isHostAppActive()) return;
             if (
                 !event.clipboardData ||
                 !shouldHandleCanvasPageShortcut({
@@ -2863,6 +2869,69 @@ function InfiniteCanvasPage() {
             setAssistantClosing(false);
         }, CANVAS_AGENT_PANEL_MOTION_MS);
     };
+
+    useEffect(() => {
+        const handleMenuMessage = (event: MessageEvent<{ type?: unknown; id?: unknown }>) => {
+            if (event.source !== window.parent || event.data?.type !== "gtw-app-menu-event" || typeof event.data.id !== "string") return;
+            if (!isHostAppActive()) return;
+            const id = event.data.id;
+            if (id === "copy") {
+                void (async () => {
+                    try {
+                        if (await copySelectedImageNodeToSystemClipboard()) return;
+                        copySelectedNodes();
+                    } catch (error) {
+                        message.error(getCanvasErrorMessage(error, "复制图片失败"));
+                    }
+                })();
+                return;
+            }
+            if (id === "cut") {
+                void (async () => {
+                    try {
+                        if (await copySelectedImageNodeToSystemClipboard()) {
+                            deleteNodes(new Set(selectedNodeIdsRef.current));
+                            return;
+                        }
+                        copySelectedNodes();
+                        deleteNodes(new Set(selectedNodeIdsRef.current));
+                    } catch (error) {
+                        message.error(getCanvasErrorMessage(error, "剪切失败"));
+                    }
+                })();
+                return;
+            }
+            if (id === "selection.selectAll") {
+                setSelectedNodeIds(new Set(nodesRef.current.map((node) => node.id)));
+                setSelectedConnectionId(null);
+                setContextMenu(null);
+                setSelectionBox(null);
+                return;
+            }
+            if (id === "ai-studio.zoom-in") {
+                setZoomScale(viewportRef.current.k * 1.2);
+                return;
+            }
+            if (id === "ai-studio.zoom-out") {
+                setZoomScale(viewportRef.current.k / 1.2);
+                return;
+            }
+            if (id === "ai-studio.zoom-fit") {
+                resetViewport();
+                return;
+            }
+            if (id === "ai-studio.toggle-agent") {
+                assistantOpen ? closeAgent() : openAgent();
+                return;
+            }
+            if (id === "ai-studio.new-project") {
+                createAndOpenProject();
+            }
+        };
+
+        window.addEventListener("message", handleMenuMessage);
+        return () => window.removeEventListener("message", handleMenuMessage);
+    }, [assistantOpen, copySelectedImageNodeToSystemClipboard, copySelectedNodes, createAndOpenProject, deleteNodes, message, resetViewport, setZoomScale]);
 
     const handleConnectionSelect = useCallback((connectionId: string) => {
         setSelectedConnectionId(connectionId);

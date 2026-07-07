@@ -7,10 +7,12 @@ import IconChevronRight from '~icons/lucide/chevron-right'
 import ToolButton from '@/components/Toolbar/ToolButton.vue'
 import ToolFlyout from '@/components/Toolbar/ToolFlyout.vue'
 import ToolbarActionGroup from '@/components/Toolbar/ToolbarActionGroup.vue'
+import ToolPluginPopover from '@/components/Toolbar/ToolPluginPopover.vue'
 import { toolbarToolTestId, ToolbarItem } from '@open-pencil/vue'
 
 import type { Tool } from '@open-pencil/vue'
 import type { EditorToolDef } from '@open-pencil/core/editor'
+import type { Component } from 'vue'
 import type {
   ToolbarActionItem,
   ToolbarUi,
@@ -36,7 +38,7 @@ const {
   activeTool: Tool
   toolIcons: ToolIconMap
   toolLabels: ToolLabels
-  toolShortcuts: Record<Tool, string>
+  toolShortcuts: Partial<Record<Tool, string>>
   ui?: ToolbarUi
   mobileCategory: number
   slideDirection: number
@@ -61,6 +63,10 @@ const slideVariants = {
 
 function activeKeyForTool(tool: EditorToolDef) {
   return tool.flyout?.includes(activeTool) ? activeTool : tool.key
+}
+
+function iconFor(tool: Tool): Component {
+  return toolIcons[tool] ?? toolIcons.SELECT
 }
 </script>
 
@@ -119,12 +125,14 @@ function activeKeyForTool(tool: EditorToolDef) {
               <ToolButton
                 mobile
                 :data-test-id="toolbarToolTestId(tool.key, true)"
-                :icon="toolIcons[tool.key]"
+                :icon="iconFor(tool.key)"
                 :active="active || activeKeyForTool(tool) === activeTool"
                 @click="actions.select"
               />
             </ToolbarItem>
           </template>
+          <div class="mx-0.5 h-8 w-px bg-border" />
+          <ToolPluginPopover @set-tool="emit('setTool', $event)" />
         </motion.div>
 
         <motion.div

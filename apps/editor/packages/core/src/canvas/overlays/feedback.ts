@@ -2,7 +2,11 @@ import type { Canvas } from 'canvaskit-wasm'
 
 import type { SceneGraph } from '@open-pencil/scene-graph'
 import type { Rect } from '@open-pencil/scene-graph/primitives'
-import type { SnapGuide } from '@open-pencil/scene-graph/snap'
+import type {
+  SmartSpacingOverlay,
+  SnapGuide,
+  SpacingMeasurement
+} from '@open-pencil/scene-graph/snap'
 
 import { drawNodeHighlightRect } from '#core/canvas/highlight-rect'
 import type { RenderOverlays, SkiaRenderer } from '#core/canvas/renderer'
@@ -32,6 +36,102 @@ export function drawSnapGuides(r: SkiaRenderer, canvas: Canvas, guides?: SnapGui
       canvas.drawLine(x1, y, x2, y, r.snapPaint)
     }
   }
+}
+
+function screenX(r: SkiaRenderer, x: number): number {
+  return x * r.zoom + r.panX
+}
+
+function screenY(r: SkiaRenderer, y: number): number {
+  return y * r.zoom + r.panY
+}
+
+function drawSmartSpacingRect(r: SkiaRenderer, canvas: Canvas, rect: Rect) {
+  canvas.drawRect(
+    r.ck.LTRBRect(
+      screenX(r, rect.x),
+      screenY(r, rect.y),
+      screenX(r, rect.x + rect.width),
+      screenY(r, rect.y + rect.height)
+    ),
+    r.auxStroke
+  )
+}
+
+function drawSmartSpacingPill(r: SkiaRenderer, canvas: Canvas, text: string, x: number, y: number) {
+  if (!r.labelFont) return
+  const width = Math.max(32, text.length * 8 + 14)
+  const height = 22
+  const rect = r.ck.RRectXY(
+    r.ck.LTRBRect(x - width / 2, y - height / 2, x + width / 2, y + height / 2),
+    4,
+    4
+  )
+  r.auxFill.setColor(r.ck.Color4f(1, 0.12, 0, 1))
+  canvas.drawRRect(rect, r.auxFill)
+  r.auxFill.setColor(r.ck.WHITE)
+  canvas.drawText(text, x - width / 2 + 7, y + 5, r.auxFill, r.labelFont)
+}
+
+function drawSmartSpacingMeasure(r: SkiaRenderer, canvas: Canvas, measurement: SpacingMeasurement) {
+  if (measurement.label <= 0) return
+  r.auxStroke.setPathEffect(null)
+  if (measurement.axis === 'x') {
+    const y = screenY(r, (measurement.crossFrom + measurement.crossTo) / 2)
+    const x1 = screenX(r, measurement.from)
+    const x2 = screenX(r, measurement.to)
+    canvas.drawLine(x1, y, x2, y, r.auxStroke)
+    drawSmartSpacingPill(r, canvas, String(Math.round(measurement.label)), (x1 + x2) / 2, y)
+    return
+  }
+  const x = screenX(r, (measurement.crossFrom + measurement.crossTo) / 2)
+  const y1 = screenY(r, measurement.from)
+  const y2 = screenY(r, measurement.to)
+  canvas.drawLine(x, y1, x, y2, r.auxStroke)
+  drawSmartSpacingPill(r, canvas, String(Math.round(measurement.label)), x, (y1 + y2) / 2)
+}
+
+function drawSmartSpacingExtension(
+  r: SkiaRenderer,
+  canvas: Canvas,
+  measurement: SpacingMeasurement
+) {
+  if (!measurement.extensions || measurement.extensions.length === 0) return
+  r.auxStroke.setPathEffect(r.ck.PathEffect.MakeDash([6, 6], 0))
+  for (const line of measurement.extensions) {
+    canvas.drawLine(
+      screenX(r, line.x1),
+      screenY(r, line.y1),
+      screenX(r, line.x2),
+      screenY(r, line.y2),
+      r.auxStroke
+    )
+  }
+}
+
+export function drawSmartSpacingOverlay(
+  r: SkiaRenderer,
+  canvas: Canvas,
+  overlay?: SmartSpacingOverlay | null
+): void {
+  if (!overlay || overlay.measurements.length === 0) return
+  r.auxStroke.setStrokeWidth(1)
+  r.auxStroke.setColor(r.ck.Color4f(1, 0.12, 0, 1))
+  r.auxStroke.setPathEffect(null)
+
+  const referenceRects = overlay.referenceRects ?? []
+  drawSmartSpacingRect(r, canvas, overlay.source)
+  if (referenceRects.length === 0) {
+    drawSmartSpacingRect(r, canvas, overlay.target)
+  }
+  for (const rect of referenceRects) {
+    drawSmartSpacingRect(r, canvas, rect)
+  }
+  for (const measurement of overlay.measurements) {
+    drawSmartSpacingExtension(r, canvas, measurement)
+    drawSmartSpacingMeasure(r, canvas, measurement)
+  }
+  r.auxStroke.setPathEffect(null)
 }
 
 export function drawMarquee(r: SkiaRenderer, canvas: Canvas, marquee?: Rect | null): void {

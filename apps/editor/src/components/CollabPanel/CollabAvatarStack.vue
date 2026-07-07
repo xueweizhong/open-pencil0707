@@ -14,7 +14,9 @@ const { profile, hasAvatar } = useHostProfile()
 
 <template>
   <div class="flex -space-x-1.5">
-    <Tip :label="`${profile.fullName || collab.state.localName || dialogs.you} (${dialogs.youSuffix})`">
+    <Tip
+      :label="`${profile.fullName || collab.state.localName || dialogs.you} (${dialogs.youSuffix})`"
+    >
       <img
         v-if="hasAvatar"
         data-test-id="collab-local-avatar"

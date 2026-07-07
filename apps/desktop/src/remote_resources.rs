@@ -88,6 +88,7 @@ pub struct RemoteFont {
     pub updated_at: String,
     pub size: Option<u64>,
     pub family: Option<String>,
+    pub family_display_name: Option<String>,
     pub weight: Option<u16>,
     pub style: Option<String>,
 }
@@ -116,6 +117,11 @@ pub struct RemoteResourceDescriptor {
     pub updated_at: Option<String>,
     pub size: Option<u64>,
     pub hash: Option<String>,
+    pub display_name: Option<String>,
+    pub family: Option<String>,
+    pub family_display_name: Option<String>,
+    pub weight: Option<u16>,
+    pub style: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -125,6 +131,8 @@ pub struct RemoteLibraryDownloadResult {
     pub relative_path: String,
     pub local_relative_path: String,
     pub bytes: usize,
+    pub installed: bool,
+    pub install_message: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -297,6 +305,7 @@ pub fn normalize_remote_fonts(manifest: Value) -> Result<Vec<RemoteFont>, String
                 updated_at: read_string(file.get("updatedAt")).unwrap_or_default(),
                 size: file.get("size").and_then(Value::as_u64),
                 family: read_string(file.get("family")),
+                family_display_name: read_font_family_display_name(file),
                 weight: file
                     .get("weight")
                     .and_then(Value::as_u64)
@@ -476,6 +485,14 @@ pub async fn download_remote_library_file(
         fs::create_dir_all(parent).map_err(|e| format!("创建素材目录失败：{e}"))?;
     }
     fs::write(&output_path, &bytes).map_err(|e| format!("写入素材失败：{e}"))?;
+    let (installed, install_message) = if kind == RemoteLibraryKind::Font {
+        match install_font_for_current_user(&output_path) {
+            Ok(()) => (true, None),
+            Err(error) => (false, Some(error)),
+        }
+    } else {
+        (false, None)
+    };
     write_library_download_index(
         &root,
         kind,
@@ -484,6 +501,11 @@ pub async fn download_remote_library_file(
             updated_at: None,
             size: Some(bytes.len() as u64),
             hash: None,
+            display_name: None,
+            family: None,
+            family_display_name: None,
+            weight: None,
+            style: None,
         }),
     )?;
     Ok(RemoteLibraryDownloadResult {
@@ -491,6 +513,8 @@ pub async fn download_remote_library_file(
         relative_path,
         local_relative_path,
         bytes: bytes.len(),
+        installed,
+        install_message,
     })
 }
 
@@ -710,6 +734,60 @@ fn remote_library_local_relative_path(
     Ok(format!("online/{kind_path}/{relative_path}"))
 }
 
+fn install_font_for_current_user(font_path: &Path) -> Result<(), String> {
+    if !font_path.is_file() {
+        return Err("字体文件不存在，无法安装。".to_string());
+    }
+    let file_name = font_path
+        .file_name()
+        .ok_or_else(|| "字体文件名无效。".to_string())?;
+    let target_dir = user_font_directory()?;
+    fs::create_dir_all(&target_dir).map_err(|e| format!("创建用户字体目录失败：{e}"))?;
+    let target_path = target_dir.join(file_name);
+    fs::copy(font_path, &target_path).map_err(|e| format!("安装字体失败：{e}"))?;
+    refresh_system_font_cache();
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn user_font_directory() -> Result<PathBuf, String> {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .map(|home| home.join("Library/Fonts"))
+        .ok_or_else(|| "无法定位 macOS 用户字体目录。".to_string())
+}
+
+#[cfg(target_os = "windows")]
+fn user_font_directory() -> Result<PathBuf, String> {
+    std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .map(|local_app_data| local_app_data.join("Microsoft/Windows/Fonts"))
+        .ok_or_else(|| "无法定位 Windows 用户字体目录。".to_string())
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn user_font_directory() -> Result<PathBuf, String> {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .map(|home| home.join(".local/share/fonts"))
+        .ok_or_else(|| "无法定位用户字体目录。".to_string())
+}
+
+#[cfg(target_os = "macos")]
+fn refresh_system_font_cache() {
+    let _ = std::process::Command::new("atsutil")
+        .args(["databases", "-removeUser"])
+        .status();
+}
+
+#[cfg(target_os = "windows")]
+fn refresh_system_font_cache() {}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn refresh_system_font_cache() {
+    let _ = std::process::Command::new("fc-cache").args(["-f"]).status();
+}
+
 fn write_library_download_index(
     root: &Path,
     kind: RemoteLibraryKind,
@@ -726,6 +804,11 @@ fn write_library_download_index(
         "updatedAt": metadata.updated_at,
         "size": metadata.size,
         "hash": metadata.hash,
+        "displayName": metadata.display_name,
+        "family": metadata.family,
+        "familyDisplayName": metadata.family_display_name,
+        "weight": metadata.weight,
+        "style": metadata.style,
         "downloadedAt": chrono::Utc::now().to_rfc3339(),
     });
     if let Some(parent) = index_path.parent() {
@@ -759,6 +842,18 @@ fn read_string(value: Option<&Value>) -> Option<String> {
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(ToOwned::to_owned)
+}
+
+fn read_font_family_display_name(file: &Value) -> Option<String> {
+    [
+        "familyDisplayName",
+        "displayFamilyName",
+        "localizedFamilyName",
+        "familyNameZh",
+        "displayNameZh",
+    ]
+    .into_iter()
+    .find_map(|key| read_string(file.get(key)))
 }
 
 fn file_name(path: &str) -> String {

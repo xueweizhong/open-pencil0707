@@ -14,7 +14,7 @@ struct MenuEntry {
     id: Option<String>,
     label: Option<String>,
     #[serde(rename = "accelerator")]
-    _accelerator: Option<String>,
+    accelerator: Option<String>,
     #[serde(default)]
     sub: Vec<MenuEntry>,
 }
@@ -65,6 +65,9 @@ fn build_submenu<R: tauri::Runtime>(
         if let Some(id) = &entry.id {
             item = item.id(id);
         }
+        if let Some(accelerator) = &entry.accelerator {
+            item = item.accelerator(accelerator);
+        }
         builder = builder.item(&item.build(app)?);
     }
 
@@ -73,11 +76,23 @@ fn build_submenu<R: tauri::Runtime>(
 
 fn build_edit_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<Submenu<R>> {
     SubmenuBuilder::new(app, "编辑")
-        .item(&MenuItemBuilder::new("复制").id("copy").build(app)?)
+        .item(
+            &MenuItemBuilder::new("剪切")
+                .id("cut")
+                .accelerator("CmdOrCtrl+X")
+                .build(app)?,
+        )
+        .item(
+            &MenuItemBuilder::new("复制")
+                .id("copy")
+                .accelerator("CmdOrCtrl+C")
+                .build(app)?,
+        )
         .item(&PredefinedMenuItem::paste(app, Some("粘贴"))?)
         .item(
             &MenuItemBuilder::new("全选")
                 .id("selection.selectAll")
+                .accelerator("CmdOrCtrl+A")
                 .build(app)?,
         )
         .build()

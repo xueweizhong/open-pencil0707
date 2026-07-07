@@ -16,9 +16,11 @@ import {
   defineEditorStoreAccessors
 } from '@/app/editor/session/modules'
 import { createInitialAppEditorState, type AppEditorState } from '@/app/editor/session/types'
+import { registerGaotuyaTools } from '@/app/gaotuya-tools/register'
+import { installHostAppContextListener } from '@/app/shell/host-profile'
 
 export { EDITOR_TOOLS as TOOLS, TOOL_SHORTCUTS } from '@open-pencil/core/editor'
-export type { EditorToolDef as ToolDef, Tool } from '@open-pencil/core/editor'
+export type { BuiltinTool, EditorToolDef as ToolDef, Tool } from '@open-pencil/core/editor'
 
 export function createEditorStore(initialGraph?: SceneGraph) {
   const graph = initialGraph ?? new SceneGraph()
@@ -36,6 +38,8 @@ export function createEditorStore(initialGraph?: SceneGraph) {
         ? viewportSize
         : { width: window.innerWidth, height: window.innerHeight }
   })
+  registerGaotuyaTools(editor)
+  installHostAppContextListener()
   const io = new IORegistry(BUILTIN_IO_FORMATS)
 
   if (initialGraph) {

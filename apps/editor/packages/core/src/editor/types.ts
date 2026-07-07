@@ -8,14 +8,14 @@ import type {
   VectorVertex
 } from '@open-pencil/scene-graph'
 import type { Color, Rect, Vector } from '@open-pencil/scene-graph/primitives'
-import type { SnapGuide } from '@open-pencil/scene-graph/snap'
+import type { SmartSpacingOverlay, SnapGuide } from '@open-pencil/scene-graph/snap'
 import type { UndoManager } from '@open-pencil/scene-graph/undo'
 
 import type { RulerTheme, SkiaRenderer } from '#core/canvas/renderer'
 import type { RenderOverlays } from '#core/canvas/renderer/types'
 import type { TextEditor } from '#core/text/editor'
 
-export type Tool =
+export type BuiltinTool =
   | 'SELECT'
   | 'FRAME'
   | 'SECTION'
@@ -28,12 +28,17 @@ export type Tool =
   | 'PEN'
   | 'HAND'
 
+export type ExtensionToolId = string & { readonly __extensionToolId?: unique symbol }
+
+export type Tool = BuiltinTool | ExtensionToolId
+
 export interface EditorState {
   activeTool: Tool
   currentPageId: string
   selectedIds: Set<string>
   marquee: Rect | null
   snapGuides: SnapGuide[]
+  smartSpacingOverlay: SmartSpacingOverlay | null
   rotationPreview: { nodeId: string; angle: number } | null
   dropTargetId: string | null
   layoutInsertIndicator: {

@@ -19,10 +19,6 @@ describe('workbench blank design file creation', () => {
 
     await createBlankDesignFileAtPath(store, '/Users/me/设计模板/未命名设计.fig')
 
-    expect(calls).toEqual([
-      'path:/Users/me/设计模板/未命名设计.fig',
-      'save',
-      'watch'
-    ])
+    expect(calls).toEqual(['path:/Users/me/设计模板/未命名设计.fig', 'save', 'watch'])
   })
 })

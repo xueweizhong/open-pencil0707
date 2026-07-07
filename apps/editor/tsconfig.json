@@ -43,6 +43,9 @@
       "#tests/*": [
         "./tests/*"
       ],
+      "#plugins/*": [
+        "./plugins/*"
+      ],
       "tinykeys": [
         "./node_modules/tinykeys/dist/tinykeys.d.ts"
       ],

@@ -51,6 +51,11 @@ function isPastDragStartThreshold(d: DragMove, sx: number, sy: number) {
   return dx * dx + dy * dy >= MOVE_DRAG_START_THRESHOLD_PX * MOVE_DRAG_START_THRESHOLD_PX
 }
 
+function setMovePreviewDelta(d: DragMove, dx: number, dy: number) {
+  d.previewDx = dx
+  d.previewDy = dy
+}
+
 export function handleMoveMove(
   d: DragMove,
   cx: number,
@@ -73,6 +78,7 @@ export function handleMoveMove(
   if (d.autoLayoutParentId && !d.brokeFromAutoLayout) {
     if (isInsideAutoLayoutDragBounds(d.autoLayoutParentId, cx, cy, editor)) {
       computeAutoLayoutIndicator(d, cx, cy, editor)
+      editor.setSmartSpacingOverlay(null)
       return
     }
     d.brokeFromAutoLayout = true
@@ -85,6 +91,8 @@ export function handleMoveMove(
   if (dropParent && dropParent.layoutMode !== 'NONE') {
     computeAutoLayoutIndicatorForFrame(dropParent, cx, cy, editor)
     editor.setDropTarget(dropParent.id)
+    editor.setSmartSpacingOverlay(null)
+    setMovePreviewDelta(d, dx, dy)
     for (const [id, orig] of d.originals) {
       editor.graph.updateNodePositionPreview(id, Math.round(orig.x + dx), Math.round(orig.y + dy))
     }
@@ -97,6 +105,7 @@ export function handleMoveMove(
   const snapped = applyMoveSnap(d, dx, dy, editor)
   dx = snapped.dx
   dy = snapped.dy
+  setMovePreviewDelta(d, dx, dy)
 
   for (const [id, orig] of d.originals) {
     editor.graph.updateNodePositionPreview(id, Math.round(orig.x + dx), Math.round(orig.y + dy))
@@ -124,8 +133,8 @@ function restoreOriginalPositions(d: DragMove, editor: Editor) {
 }
 
 function applyFinalPositions(d: DragMove, editor: Editor) {
-  const dx = d.currentX - d.startX
-  const dy = d.currentY - d.startY
+  const dx = d.previewDx ?? d.currentX - d.startX
+  const dy = d.previewDy ?? d.currentY - d.startY
   for (const [id, orig] of d.originals) {
     editor.updateNode(id, { x: Math.round(orig.x + dx), y: Math.round(orig.y + dy) })
   }
@@ -135,6 +144,7 @@ export function handleMoveUp(d: DragMove, editor: Editor) {
   if (!d.dragStarted) {
     editor.setLayoutInsertIndicator(null)
     editor.setSnapGuides([])
+    editor.setSmartSpacingOverlay(null)
     editor.setDropTarget(null)
     return
   }
@@ -142,6 +152,7 @@ export function handleMoveUp(d: DragMove, editor: Editor) {
   const indicator = editor.state.layoutInsertIndicator
   editor.setLayoutInsertIndicator(null)
   editor.setSnapGuides([])
+  editor.setSmartSpacingOverlay(null)
 
   if (indicator) {
     if (getMoveDistance(d) < AUTO_LAYOUT_REORDER_CLICK_SLOP) {

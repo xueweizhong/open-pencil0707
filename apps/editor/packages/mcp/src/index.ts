@@ -13,6 +13,7 @@ if (process.argv.includes('--help') || process.argv.includes('-h')) {
 const port = Number.parseInt(process.env.PORT ?? '7600', 10)
 const wsPort = Number.parseInt(process.env.WS_PORT ?? '7601', 10)
 const host = process.env.HOST ?? '127.0.0.1'
+const corsOrigin = process.env.OPENPENCIL_MCP_CORS_ORIGIN?.trim()
 
 const { app, httpPort } = startServer({
   httpPort: port,
@@ -20,7 +21,7 @@ const { app, httpPort } = startServer({
   enableEval: process.env.OPENPENCIL_MCP_EVAL === '1',
   mcpRoot: process.env.OPENPENCIL_MCP_ROOT?.trim() || process.cwd(),
   authToken: process.env.OPENPENCIL_MCP_AUTH_TOKEN?.trim() || null,
-  corsOrigin: process.env.OPENPENCIL_MCP_CORS_ORIGIN?.trim() || null
+  corsOrigin: corsOrigin ? corsOrigin.split(',').map((origin) => origin.trim()) : null
 })
 
 serve({ fetch: app.fetch, port: httpPort, hostname: host })

@@ -6,19 +6,21 @@ import AppSelect from '@/components/ui/AppSelect.vue'
 
 import { useEditorStore } from '@/app/editor/active-store'
 
+import { useI18n } from '@open-pencil/vue'
 import type { Fill, ImageScaleMode } from '@open-pencil/scene-graph'
-
-const IMAGE_SCALE_MODES: { value: ImageScaleMode; label: string }[] = [
-  { value: 'FILL', label: 'Fill' },
-  { value: 'FIT', label: 'Fit' },
-  { value: 'CROP', label: 'Crop' },
-  { value: 'TILE', label: 'Tile' }
-]
 
 const { fill } = defineProps<{ fill: Fill }>()
 const emit = defineEmits<{ update: [fill: Fill] }>()
 
 const store = useEditorStore()
+const { panels } = useI18n()
+
+const imageScaleModes = computed<{ value: ImageScaleMode; label: string }[]>(() => [
+  { value: 'FILL', label: panels.value.imageScaleFill },
+  { value: 'FIT', label: panels.value.imageScaleFit },
+  { value: 'CROP', label: panels.value.imageScaleCrop },
+  { value: 'TILE', label: panels.value.imageScaleTile }
+])
 
 const imageBlob = shallowRef<Blob | null>(null)
 const imagePreviewUrl = useObjectUrl(imageBlob)
@@ -74,11 +76,11 @@ const scaleMode = computed({
       @click="pickImage()"
     >
       <icon-lucide-image class="size-3" />
-      {{ fill.imageHash ? 'Replace' : 'Choose image' }}
+      {{ fill.imageHash ? panels.imageReplace : panels.imageChoose }}
     </button>
     <AppSelect
       :model-value="scaleMode"
-      :options="IMAGE_SCALE_MODES"
+      :options="imageScaleModes"
       @update:model-value="(m) => (scaleMode = m as ImageScaleMode)"
     />
   </div>

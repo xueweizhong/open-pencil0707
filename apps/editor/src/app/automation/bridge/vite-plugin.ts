@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import type { Plugin } from 'vite'
 
 // TODO: production — bundle MCP server as Tauri sidecar or spawn via shell plugin
-export function automationPlugin(authToken: string | null, corsOrigin: string): Plugin {
+export function automationPlugin(authToken: string | null, corsOrigin: string | string[]): Plugin {
   let child: ReturnType<typeof spawn> | null = null
 
   return {
@@ -18,7 +18,7 @@ export function automationPlugin(authToken: string | null, corsOrigin: string): 
           PORT: '7600',
           WS_PORT: '7601',
           ...(authToken ? { OPENPENCIL_MCP_AUTH_TOKEN: authToken } : {}),
-          OPENPENCIL_MCP_CORS_ORIGIN: corsOrigin
+          OPENPENCIL_MCP_CORS_ORIGIN: Array.isArray(corsOrigin) ? corsOrigin.join(',') : corsOrigin
         }
       })
 

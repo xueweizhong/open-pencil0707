@@ -101,8 +101,8 @@ const fontLoader = { load: loadFont }
           :model-value="ctx.node.value.textDirection"
           :options="[
             { value: 'AUTO', label: panels.auto },
-            { value: 'LTR', label: 'LTR' },
-            { value: 'RTL', label: 'RTL' }
+            { value: 'LTR', label: panels.leftToRight },
+            { value: 'RTL', label: panels.rightToLeft }
           ]"
           @update:model-value="ctx.actions.setDirection($event as 'AUTO' | 'LTR' | 'RTL')"
         />

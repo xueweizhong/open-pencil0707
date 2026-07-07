@@ -37,7 +37,6 @@ function connectMockBrowser(port: number, graph: SceneGraph): Promise<MockBrowse
     const ws = new WebSocket(`ws://127.0.0.1:${port}`)
     const requests: MockBrowserRequest[] = []
     const token = 'test-token-' + Date.now()
-
     ws.on('open', () => {
       ws.send(JSON.stringify({ type: 'register', token }))
 
@@ -54,7 +53,6 @@ function connectMockBrowser(port: number, graph: SceneGraph): Promise<MockBrowse
           const command = msg.command
           requests.push({ command, args: msg.args })
           const args = msg.args as { name?: string; args?: Record<string, unknown> } | undefined
-
           let result: unknown
           if (command === 'tool' && args?.name) {
             const def = ALL_TOOLS.find((t) => t.name === args.name)
@@ -140,7 +138,6 @@ async function createTestClient() {
 
   const graph = new SceneGraph()
   const browser = await connectMockBrowser(actualWsPort, graph)
-
   const client = new Client({ name: 'test-client', version: '0.0.0' })
   const transport = new StreamableHTTPClientTransport(
     new URL(`http://127.0.0.1:${actualHttpPort}/mcp`)
@@ -208,7 +205,6 @@ describe('MCP server', () => {
     const data = parseResult(result) as { id: string; name: string; type: string }
     expect(data.type).toBe('FRAME')
     expect(data.name).toBe('Test')
-
     const node = graph.getNode(data.id)
     expect(node).toBeDefined()
     expect(node?.name).toBe('Test')
@@ -245,9 +241,7 @@ describe('MCP server', () => {
       arguments: { type: 'RECTANGLE', x: 0, y: 0, width: 50, height: 50 }
     })
     const { id } = parseResult(create) as { id: string }
-
     await client.callTool({ name: 'delete_node', arguments: { id } })
-
     const get = await client.callTool({ name: 'get_node', arguments: { id } })
     const data = parseResult(get) as { error?: string }
     expect(data.error).toContain('not found')
@@ -280,6 +274,28 @@ describe('MCP server', () => {
 })
 
 describe('MCP Streamable HTTP transport', () => {
+  test('allows both localhost spellings for browser automation health checks', async () => {
+    const { app, close: closeServer } = startServer({
+      httpPort: 0,
+      wsPort: 0,
+      corsOrigin: ['http://127.0.0.1:1420', 'http://localhost:1420']
+    })
+    const httpServer = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' })
+    const actualHttpPort = (httpServer.address() as AddressInfo).port
+
+    try {
+      for (const origin of ['http://127.0.0.1:1420', 'http://localhost:1420']) {
+        const response = await fetch(`http://127.0.0.1:${actualHttpPort}/health`, {
+          headers: { origin }
+        })
+        expect(response.headers.get('access-control-allow-origin')).toBe(origin)
+      }
+    } finally {
+      closeServer()
+      httpServer.close()
+    }
+  })
+
   test('returns JSON responses for request/response calls', async () => {
     const { app, close: closeServer } = startServer({ httpPort: 0, wsPort: 0 })
     const httpServer = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' })
@@ -548,7 +564,6 @@ describe('MCP server with mcpRoot', () => {
     const names = tools.map((t) => t.name)
     expect(names).not.toContain('open_file')
     expect(names).not.toContain('new_document')
-
     await client.close()
     browser.close()
     closeServer()

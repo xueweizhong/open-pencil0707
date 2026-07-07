@@ -1,10 +1,11 @@
 import { useClipboard } from '@vueuse/core'
 import { computed, inject, provide, proxyRefs } from 'vue'
-import type { InjectionKey, ShallowUnwrapRef } from 'vue'
+import type { Component, InjectionKey, ShallowUnwrapRef } from 'vue'
 import { useRouter } from 'vue-router'
 import IconFilePlus from '~icons/lucide/file-plus'
 import IconFolderOpen from '~icons/lucide/folder-open'
 import IconImageDown from '~icons/lucide/image-down'
+import IconPackageSearch from '~icons/lucide/package-search'
 import IconSave from '~icons/lucide/save'
 import IconZoomIn from '~icons/lucide/zoom-in'
 
@@ -17,6 +18,7 @@ import { openFileDialog } from '@/app/shell/menu/use'
 import { toast } from '@/app/shell/ui'
 import type { ToolbarActionItem } from '@/components/Toolbar/types'
 import { getShareUrl } from '@/constants'
+import type { Tool } from '@open-pencil/core/editor'
 
 type MenuAction = ToolbarActionItem
 
@@ -32,7 +34,9 @@ function createMobileHudContext() {
   const collabPeers = computed(() => collab?.remotePeers.value ?? [])
   const followingPeer = computed(() => collab?.followingPeer.value ?? null)
   const onlineCount = computed(() => collabPeers.value.length + 1)
-  const activeToolIcon = computed(() => toolIcons[store.state.activeTool])
+  const activeToolIcon = computed(
+    () => (toolIcons as Partial<Record<Tool, Component>>)[store.state.activeTool] ?? IconPackageSearch
+  )
   const actionToast = computed(() => store.state.actionToast)
 
   const menuItems: MenuAction[] = [

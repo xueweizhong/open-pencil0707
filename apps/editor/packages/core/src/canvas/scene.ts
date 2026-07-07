@@ -10,6 +10,7 @@ import { vectorNetworkToCenterlinePath } from '#core/vector'
 
 import { figmaBlendModeToSkia, needsIsolatedBlendLayer } from './blend'
 import { renderBooleanOperation } from './boolean'
+import { renderCustomNode } from './renderer/custom-node'
 import { drawLayoutGrids } from './layout-grids'
 import { renderMaskedChildIds } from './masks'
 import type { SkiaRenderer, RenderOverlays } from './renderer'
@@ -91,6 +92,10 @@ function renderNodeContent(
   nodeId: string,
   overlays: RenderOverlays
 ): void {
+  if (renderCustomNode({ renderer: r, canvas, graph, node, nodeId, overlays })) {
+    return
+  }
+
   if (node.type === 'SECTION') {
     r.renderSection(canvas, node, graph)
   } else if (node.type === 'COMPONENT_SET') {

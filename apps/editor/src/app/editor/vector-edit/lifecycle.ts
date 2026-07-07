@@ -1,14 +1,31 @@
 import type { Editor } from '@open-pencil/core/editor'
+import { geometryBlobToSVGPath } from '@open-pencil/core/io/formats/svg'
 import { computeAccurateBounds } from '@open-pencil/core/vector'
 import { cloneVectorNetwork } from '@open-pencil/scene-graph'
-import type { SceneGraph, VectorNetwork } from '@open-pencil/scene-graph'
+import { parseSVGPath } from '@open-pencil/scene-graph/parse-path'
+import type { SceneNode, VectorNetwork } from '@open-pencil/scene-graph'
 
 import { getLiveNetwork } from './network'
 import type { VectorEditState } from './types'
 
+function recoverVectorNetworkFromGeometry(node: SceneNode): VectorNetwork | null {
+  if (node.type !== 'VECTOR') return null
+
+  const parts: string[] = []
+  const geometries = node.fillGeometry.length > 0 ? node.fillGeometry : node.strokeGeometry
+  const windingRule = geometries[0]?.windingRule ?? 'NONZERO'
+  for (const geometry of geometries) {
+    const path = geometryBlobToSVGPath(geometry.commandsBlob)
+    if (path) parts.push(path)
+  }
+  if (parts.length === 0) return null
+
+  const network = parseSVGPath(parts.join(''), windingRule)
+  return network.vertices.length > 0 && network.segments.length > 0 ? network : null
+}
+
 export function createVectorEditLifecycle(
   editor: Editor,
-  graph: SceneGraph,
   state: VectorEditState
 ) {
   function getNodeEditState() {
@@ -16,6 +33,7 @@ export function createVectorEditLifecycle(
   }
 
   function applyNodeEditToNode(es: NonNullable<typeof state.nodeEditState>) {
+    const graph = editor.graph
     const node = graph.getNode(es.nodeId)
     if (node?.type !== 'VECTOR') return
 
@@ -42,10 +60,22 @@ export function createVectorEditLifecycle(
   }
 
   function enterNodeEditMode(nodeId: string) {
+    const graph = editor.graph
     const node = graph.getNode(nodeId)
-    if (node?.type !== 'VECTOR' || !node.vectorNetwork) return
+    if (node?.type !== 'VECTOR') return
 
-    const absVertices = node.vectorNetwork.vertices.map((v) => ({
+    let vectorNetwork = node.vectorNetwork
+    if (!vectorNetwork) {
+      vectorNetwork = recoverVectorNetworkFromGeometry(node)
+      if (!vectorNetwork) return
+      graph.updateNode(node.id, {
+        vectorNetwork,
+        fillGeometry: [],
+        strokeGeometry: []
+      })
+    }
+
+    const absVertices = vectorNetwork.vertices.map((v) => ({
       ...v,
       x: v.x + node.x,
       y: v.y + node.y
@@ -53,15 +83,15 @@ export function createVectorEditLifecycle(
 
     state.nodeEditState = {
       nodeId,
-      origNetwork: cloneVectorNetwork(node.vectorNetwork),
+      origNetwork: cloneVectorNetwork(vectorNetwork),
       origBounds: { x: node.x, y: node.y, width: node.width, height: node.height },
       vertices: absVertices,
-      segments: node.vectorNetwork.segments.map((s) => ({
+      segments: vectorNetwork.segments.map((s) => ({
         ...s,
         tangentStart: { ...s.tangentStart },
         tangentEnd: { ...s.tangentEnd }
       })),
-      regions: node.vectorNetwork.regions.map((r) => ({
+      regions: vectorNetwork.regions.map((r) => ({
         windingRule: r.windingRule,
         loops: r.loops.map((l) => [...l])
       })),
@@ -79,6 +109,7 @@ export function createVectorEditLifecycle(
     const es = getNodeEditState()
     if (!es) return
 
+    const graph = editor.graph
     const node = graph.getNode(es.nodeId)
     if (node?.type !== 'VECTOR') {
       state.nodeEditState = null

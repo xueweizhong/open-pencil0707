@@ -1,8 +1,17 @@
+import { randomHex } from '@open-pencil/core/random'
+import { IS_BROWSER } from '@open-pencil/core/constants'
+
 type DesktopHostMethod =
   | 'chooseDesignSavePath'
   | 'chooseDesignOpenPath'
   | 'readAbsoluteFile'
   | 'writeAbsoluteFile'
+  | 'listDesignProjects'
+  | 'listPlugins'
+  | 'readPluginFile'
+  | 'revealPluginDirectory'
+  | 'listLocalLogoAssets'
+  | 'readLocalLogoAsset'
 
 type DesktopHostResponse<T> =
   | { type?: unknown; id?: unknown; ok: true; result?: T }
@@ -13,7 +22,7 @@ const RESPONSE_TYPE = 'gtw-desktop-runtime-response'
 const timeoutMs = 60_000
 
 export function hasDesktopHostBridge(): boolean {
-  return typeof window !== 'undefined' && window.parent !== window
+  return IS_BROWSER && window.parent !== window
 }
 
 export function requestDesktopHost<T>(
@@ -37,7 +46,7 @@ export function requestDesktopHost<T>(
     }
     const handleMessage = (event: MessageEvent<DesktopHostResponse<T>>) => {
       if (event.source !== window.parent) return
-      if (event.data?.type !== RESPONSE_TYPE || event.data.id !== id) return
+      if (event.data.type !== RESPONSE_TYPE || event.data.id !== id) return
       cleanup()
       if (event.data.ok) {
         resolve(event.data.result as T)
@@ -54,5 +63,5 @@ function createRequestId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()
   }
-  return `gtw-desktop-host-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+  return `gtw-desktop-host-${Date.now().toString(36)}-${randomHex(8)}`
 }

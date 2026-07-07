@@ -80,6 +80,10 @@ const rendererMethods: ThisType<SkiaRenderer> = {
     Overlays.drawSnapGuides(this, canvas, guides)
   },
 
+  drawSmartSpacingOverlay(canvas: Canvas, overlay?: RenderOverlays['smartSpacingOverlay']): void {
+    Overlays.drawSmartSpacingOverlay(this, canvas, overlay)
+  },
+
   drawMarquee(canvas: Canvas, marquee?: Rect | null): void {
     Overlays.drawMarquee(this, canvas, marquee)
   },

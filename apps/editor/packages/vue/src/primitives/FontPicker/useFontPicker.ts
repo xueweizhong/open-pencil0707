@@ -42,7 +42,11 @@ export function useFontPicker(options: UseFontPickerOptions) {
   const { contains } = useFilter({ sensitivity: 'base' })
   const filtered = computed(() => {
     if (!searchTerm.value) return families.value
-    return families.value.filter((option) => contains(option.family, searchTerm.value))
+    return families.value.filter(
+      (option) =>
+        contains(option.family, searchTerm.value) ||
+        (option.displayName ? contains(option.displayName, searchTerm.value) : false)
+    )
   })
 
   async function loadFamilies() {

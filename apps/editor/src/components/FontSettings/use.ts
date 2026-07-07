@@ -1,21 +1,13 @@
 import { computed, ref } from 'vue'
 
-import type {
-  FontFamilyOption,
-  LocalFontAccessState,
-  WebFontProviderId
-} from '@open-pencil/core/text'
+import type { FontFamilyOption, LocalFontAccessState } from '@open-pencil/core/text'
 import { useI18n } from '@open-pencil/vue'
 
 import {
   clearDownloadedFontCache,
   downloadedFontCacheSummary,
-  fontProviderSettings,
   localFontAccessState,
-  onlineFontsEnabled,
-  predownloadFallbackFonts,
-  requestLocalFontAccess,
-  type FontProviderSettings
+  requestLocalFontAccess
 } from '@/app/editor/fonts'
 import type { DownloadedFontCacheSummary } from '@/app/editor/fonts/cache'
 
@@ -25,22 +17,16 @@ export interface FontSettingsActions {
   clearDownloadedFontCache: () => Promise<void>
   downloadedFontCacheSummary: () => Promise<FontCacheSummary>
   localFontAccessState: () => LocalFontAccessState
-  predownloadFallbackFonts: () => Promise<unknown>
   requestLocalFontAccess: () => Promise<string[] | FontFamilyOption[]>
-  onlineFontsEnabled: { value: boolean }
-  fontProviderSettings: { value: FontProviderSettings }
 }
 
-export type FontSettingsBusyAction = 'access' | 'download' | 'clear' | 'refresh'
+export type FontSettingsBusyAction = 'access' | 'clear' | 'refresh'
 
 const defaultActions: FontSettingsActions = {
   clearDownloadedFontCache,
   downloadedFontCacheSummary,
   localFontAccessState,
-  predownloadFallbackFonts,
-  requestLocalFontAccess,
-  onlineFontsEnabled,
-  fontProviderSettings
+  requestLocalFontAccess
 }
 
 export function useFontSettings(actions: FontSettingsActions = defaultActions) {
@@ -51,8 +37,6 @@ export function useFontSettings(actions: FontSettingsActions = defaultActions) {
   const accessState = ref(actions.localFontAccessState())
   const busyAction = ref<FontSettingsBusyAction | null>(null)
   const status = ref('')
-  const onlineFontsEnabled = actions.onlineFontsEnabled
-  const fontProviderSettings = actions.fontProviderSettings
 
   const accessStateLabel = computed(() => {
     if (accessState.value === 'granted') return dialogs.value.enabled
@@ -103,34 +87,6 @@ export function useFontSettings(actions: FontSettingsActions = defaultActions) {
     }
   }
 
-  function setOnlineFontsEnabled(enabled: boolean) {
-    onlineFontsEnabled.value = enabled
-    status.value = enabled
-      ? dialogs.value.onlineFontProvidersEnabled
-      : dialogs.value.onlineFontProvidersDisabled
-  }
-
-  function setFontProviderEnabled(provider: WebFontProviderId, enabled: boolean) {
-    fontProviderSettings.value = { ...fontProviderSettings.value, [provider]: enabled }
-    status.value = enabled
-      ? dialogs.value.fontProviderEnabled({ provider })
-      : dialogs.value.fontProviderDisabled({ provider })
-  }
-
-  async function downloadFallbacks() {
-    busyAction.value = 'download'
-    status.value = ''
-    try {
-      await actions.predownloadFallbackFonts()
-      await refreshSummary()
-      status.value = dialogs.value.fallbackFontsDownloaded
-    } catch {
-      status.value = dialogs.value.fallbackFontsDownloadFailed
-    } finally {
-      busyAction.value = null
-    }
-  }
-
   async function clearCache() {
     busyAction.value = 'clear'
     status.value = ''
@@ -154,13 +110,8 @@ export function useFontSettings(actions: FontSettingsActions = defaultActions) {
     cacheSize,
     cacheUpdatedLabel,
     status,
-    onlineFontsEnabled,
-    fontProviderSettings,
     clearCache,
-    downloadFallbacks,
     refreshSummary,
-    requestAccess,
-    setOnlineFontsEnabled,
-    setFontProviderEnabled
+    requestAccess
   }
 }

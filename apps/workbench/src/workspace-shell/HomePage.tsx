@@ -404,16 +404,14 @@ function RecentDesignThumbnail({ summary }: { summary: RecentDesignSummary }) {
       setImageUrl(undefined);
       return;
     }
+    const previewRelativePath = summary.previewRelativePath;
 
     let cancelled = false;
     let objectUrl: string | undefined;
 
     const loadPreview = async () => {
       try {
-        const blob = await readBlobFileFromStoredDirectory(
-          'designFiles',
-          `${summary.folderName}/${summary.previewRelativePath}`,
-        );
+        const blob = await readBlobFileFromStoredDirectory('designFiles', previewRelativePath);
         if (!blob || cancelled) {
           return;
         }

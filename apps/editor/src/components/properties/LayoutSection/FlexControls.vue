@@ -49,8 +49,8 @@ function isAlignmentActive(primary: LayoutAlign, counter: string) {
       :model-value="ctx.layoutDirection"
       :options="[
         { value: 'AUTO', label: panels.auto },
-        { value: 'LTR', label: 'LTR' },
-        { value: 'RTL', label: 'RTL' }
+        { value: 'LTR', label: panels.leftToRight },
+        { value: 'RTL', label: panels.rightToLeft }
       ]"
       @update:model-value="ctx.setLayoutDirection($event as LayoutDirection)"
     />

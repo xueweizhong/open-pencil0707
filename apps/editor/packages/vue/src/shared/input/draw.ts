@@ -19,10 +19,20 @@ export function startShapeDraw(
   editor: Editor,
   setDrag: (d: DragState) => void
 ) {
-  const nodeType = TOOL_TO_NODE[editor.state.activeTool]
-  if (!nodeType) return
-
   editor.undo.beginBatch('Create shape')
+  const customNodeId = editor.createToolNode(editor.state.activeTool, cx, cy, 0, 0)
+  if (customNodeId) {
+    editor.select([customNodeId])
+    setDrag({ type: 'draw', startX: cx, startY: cy, nodeId: customNodeId })
+    return
+  }
+
+  const nodeType = TOOL_TO_NODE[editor.state.activeTool as keyof typeof TOOL_TO_NODE]
+  if (!nodeType) {
+    editor.undo.rollbackBatch()
+    return
+  }
+
   const nodeId = editor.createShape(nodeType, cx, cy, 0, 0)
   editor.select([nodeId])
   setDrag({ type: 'draw', startX: cx, startY: cy, nodeId })

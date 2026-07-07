@@ -1,5 +1,5 @@
 import type { Rect } from '@open-pencil/scene-graph/primitives'
-import type { SnapGuide } from '@open-pencil/scene-graph/snap'
+import type { SmartSpacingOverlay, SnapGuide } from '@open-pencil/scene-graph/snap'
 
 import type { EditorContext } from '#core/editor/types'
 
@@ -11,6 +11,11 @@ export function createSelectionOverlayActions(ctx: EditorContext) {
 
   function setSnapGuides(guides: SnapGuide[]) {
     ctx.state.snapGuides = guides
+    ctx.requestRepaint()
+  }
+
+  function setSmartSpacingOverlay(overlay: SmartSpacingOverlay | null) {
+    ctx.state.smartSpacingOverlay = overlay
     ctx.requestRepaint()
   }
 
@@ -54,6 +59,7 @@ export function createSelectionOverlayActions(ctx: EditorContext) {
   return {
     setMarquee,
     setSnapGuides,
+    setSmartSpacingOverlay,
     setRotationPreview,
     setHoveredNode,
     setDropTarget,

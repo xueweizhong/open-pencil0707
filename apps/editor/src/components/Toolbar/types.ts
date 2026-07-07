@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 
-import type { Tool } from '@open-pencil/vue'
+import type { BuiltinTool, Tool } from '@open-pencil/core/editor'
 
 export interface ToolbarActionItem {
   icon: Component
@@ -12,5 +12,5 @@ export interface ToolbarUi {
   flyoutContent?: string
 }
 
-export type ToolLabels = Record<Tool, string>
-export type ToolIconMap = Record<Tool, Component>
+export type ToolLabels = Record<BuiltinTool, string> & Partial<Record<Tool, string>>
+export type ToolIconMap = Record<BuiltinTool, Component> & Partial<Record<Tool, Component>>

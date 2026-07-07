@@ -20,27 +20,29 @@ export function createDocumentWriter({
   setSavedVersion,
   setLastWriteTime
 }: DocumentWriterOptions) {
-  return async function writeFile(data: Uint8Array) {
+  return async function writeFile(data: Uint8Array, savedVersion = state.sceneVersion) {
     setLastWriteTime(Date.now())
     const filePath = getFilePath()
     const fileHandle = getFileHandle()
     if (filePath && isTauri()) {
       const { writeFile: tauriWrite } = await import('@tauri-apps/plugin-fs')
       await tauriWrite(filePath, data)
-      setSavedVersion(state.sceneVersion)
+      setSavedVersion(savedVersion)
       return
     }
     if (filePath && hasDesktopHostBridge()) {
       const bytes = new Uint8Array(data)
-      await requestDesktopHost('writeAbsoluteFile', { path: filePath, bytes: bytes.buffer }, [bytes.buffer])
-      setSavedVersion(state.sceneVersion)
+      await requestDesktopHost('writeAbsoluteFile', { path: filePath, bytes: bytes.buffer }, [
+        bytes.buffer
+      ])
+      setSavedVersion(savedVersion)
       return
     }
     if (fileHandle) {
       const writable = await fileHandle.createWritable()
       await writable.write(new Uint8Array(data))
       await writable.close()
-      setSavedVersion(state.sceneVersion)
+      setSavedVersion(savedVersion)
     }
   }
 }

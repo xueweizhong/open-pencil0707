@@ -21,6 +21,7 @@ export type FontFamilySource = 'local' | 'bundled' | 'fallback' | WebFontProvide
 
 export interface FontFamilyOption {
   family: string
+  displayName?: string
   source: FontFamilySource
 }
 

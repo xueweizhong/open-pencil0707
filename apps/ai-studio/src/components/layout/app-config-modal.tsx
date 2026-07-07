@@ -1,15 +1,15 @@
 "use client";
 
 import { App, Button, Checkbox, Form, Input, Modal, Select, Switch, Tabs } from "antd";
-import { Brush, Camera, ChevronDown, CircleAlert, Copy, Download, FileText, FolderPlus, Grid2x2, Hand, Image as ImageIcon, Info, KeyRound, Link2, Lock, Maximize2, MessageSquare, Music2, Palette, PlugZap, Plus, RefreshCw, Redo2, Scissors, Settings2, Sparkles, Trash2, Type, Undo2, Upload, Video, ZoomIn } from "lucide-react";
+import { ChevronDown, CircleAlert, FolderPlus, Hand, Image as ImageIcon, KeyRound, Link2, Music2, Palette, PlugZap, Plus, RefreshCw, Redo2, Settings2, Trash2, Type, Undo2, Upload, Video } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { ModelPicker } from "@/components/model-picker";
 import { fetchChannelModels } from "@/services/api/image";
 import { audioFormatOptions, audioVoiceOptions, normalizeAudioSpeedValue } from "@/lib/audio-generation";
 import { createModelChannel, defaultBaseUrlForApiFormat, filterModelsByCapability, modelOptionLabel, modelOptionsFromChannels, normalizeModelOptionValue, useConfigStore, type AiConfig, type ApiCallFormat, type ModelCapability, type ModelChannel } from "@/stores/use-config-store";
-import { ImageToolbarSettingsPanel, type ImageToolbarSettingsTool } from "@/app/(user)/canvas/components/canvas-image-toolbar-settings-modal";
-import { IMAGE_QUICK_TOOLS_STORAGE_KEY, defaultImageQuickToolIds, readImageQuickToolsConfig, type ImageQuickToolId } from "@/app/(user)/canvas/components/canvas-image-toolbar-tools";
+import { ImageToolbarSettingsPanel } from "@/app/(user)/canvas/components/canvas-image-toolbar-settings-modal";
+import { IMAGE_QUICK_TOOLS_STORAGE_KEY, defaultImageQuickToolIds, imageQuickToolDefinitions, readImageQuickToolsConfig, type ImageQuickToolId } from "@/app/(user)/canvas/components/canvas-image-toolbar-tools";
 import { CANVAS_TOOLBAR_CONFIG_EVENT, CANVAS_TOOLBAR_CONFIG_STORAGE_KEY, readCanvasToolbarConfig, type CanvasToolbarOptionalToolId } from "@/app/(user)/canvas/components/canvas-toolbar-tools";
 import { useCanvasAgentStore } from "@/app/(user)/canvas/stores/use-canvas-agent-store";
 import { emitHostAppMessage } from "@/lib/host-app-message";
@@ -35,24 +35,7 @@ const apiFormatOptions: Array<{ label: string; value: ApiCallFormat }> = [
     { label: "Gemini", value: "gemini" },
 ];
 
-const imageToolbarTools: ImageToolbarSettingsTool[] = [
-    { id: "info", title: "查看节点信息", label: "信息", icon: <Info className="size-4" /> },
-    { id: "delete", title: "移除节点", label: "删除", icon: <Trash2 className="size-4" />, danger: true },
-    { id: "saveAsset", title: "加入我的素材", label: "存素材", icon: <FolderPlus className="size-4" /> },
-    { id: "download", title: "下载图片", label: "下载", icon: <Download className="size-4" /> },
-    { id: "edit", title: "编辑", label: "编辑", icon: <MessageSquare className="size-4" /> },
-    { id: "copyPrompt", title: "复制生成该图片的提示词", label: "复制提示词", icon: <Copy className="size-4" /> },
-    { id: "reversePrompt", title: "创建反推提示词的文本和配置节点", label: "反推提示词", icon: <FileText className="size-4" /> },
-    { id: "replace", title: "替换图片", label: "替换图片", icon: <Upload className="size-4" /> },
-    { id: "resize", title: "切换缩放比例模式", label: "锁比例", icon: <Lock className="size-4" /> },
-    { id: "maskEdit", title: "添加蒙版遮罩后局部修改", label: "局部编辑", icon: <Brush className="size-4" /> },
-    { id: "crop", title: "裁剪并生成新节点", label: "裁剪", icon: <Scissors className="size-4" /> },
-    { id: "split", title: "按行列切分图片", label: "切图", icon: <Grid2x2 className="size-4" /> },
-    { id: "upscale", title: "放大图片分辨率", label: "放大", icon: <ZoomIn className="size-4" /> },
-    { id: "superResolve", title: "AI 超分", label: "超分", icon: <Sparkles className="size-4" /> },
-    { id: "angle", title: "生成角度", label: "多角度", icon: <Camera className="size-4" /> },
-    { id: "view", title: "查看图片详情", label: "查看大图", icon: <Maximize2 className="size-4" /> },
-];
+const imageToolbarTools = imageQuickToolDefinitions;
 
 const canvasToolbarTools: Array<{ id: CanvasToolbarOptionalToolId; label: string; icon: ReactNode }> = [
     { id: "tool-hand", label: "抓手 / 移动", icon: <Hand className="size-4" /> },

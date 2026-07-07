@@ -55,6 +55,42 @@ describe('Tauri document IO helpers', () => {
     expect(savedVersions).toEqual([42])
   })
 
+  test('marks the saved version that matches the written bytes', async () => {
+    const calls: Array<{ cmd: string; args: unknown; options: unknown }> = []
+    let finishWrite: (() => void) | undefined
+    let writeStarted: (() => void) | undefined
+    const writeStartedPromise = new Promise<void>((resolve) => {
+      writeStarted = resolve
+    })
+    await mockTauriIPC((cmd, args, options) => {
+      calls.push({ cmd, args, options })
+      writeStarted?.()
+      return new Promise((resolve) => {
+        finishWrite = () => resolve(null)
+      })
+    })
+    const state = {
+      sceneVersion: 7
+    } as Parameters<typeof createDocumentWriter>[0]['state']
+    const savedVersions: number[] = []
+    const write = createDocumentWriter({
+      state,
+      getFilePath: () => '/tmp/document.fig',
+      getFileHandle: () => null,
+      setSavedVersion: (version) => savedVersions.push(version),
+      setLastWriteTime: () => undefined
+    })
+
+    const pendingWrite = write(new Uint8Array([7]), state.sceneVersion)
+    await writeStartedPromise
+    state.sceneVersion = 8
+    finishWrite?.()
+    await pendingWrite
+
+    expect(calls).toHaveLength(1)
+    expect(savedVersions).toEqual([7])
+  })
+
   test('chooses a Tauri save path through plugin-dialog', async () => {
     await mockTauriIPC((cmd, args) => {
       expect(cmd).toBe('plugin:dialog|save')

@@ -90,19 +90,36 @@ async function renderFigThumbnail(
   renderer?: SkiaRenderer,
   renderHeadless = false
 ): Promise<Uint8Array> {
-  if (!pageId) return THUMBNAIL_1X1
+  const pageIds = thumbnailPageCandidates(graph, pageId)
+  if (pageIds.length === 0) return THUMBNAIL_1X1
   if (ck && renderer) {
-    return (
-      renderThumbnail(ck, renderer, graph, pageId, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT) ??
-      THUMBNAIL_1X1
-    )
+    for (const id of pageIds) {
+      const thumbnail = renderThumbnail(ck, renderer, graph, id, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT)
+      if (thumbnail) return thumbnail
+    }
+    return THUMBNAIL_1X1
   }
   if (!renderHeadless || IS_BROWSER || IS_TAURI) return THUMBNAIL_1X1
   const { headlessRenderThumbnail } = await import('#core/io/formats/raster')
-  return (
-    (await headlessRenderThumbnail(graph, pageId, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT)) ??
-    THUMBNAIL_1X1
-  )
+  for (const id of pageIds) {
+    const thumbnail = await headlessRenderThumbnail(graph, id, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT)
+    if (thumbnail) return thumbnail
+  }
+  return THUMBNAIL_1X1
+}
+
+function thumbnailPageCandidates(graph: SceneGraph, preferredPageId: string | undefined): string[] {
+  const pages = graph.getPages(true)
+  const ids: string[] = []
+  const add = (id: string | undefined) => {
+    if (!id || ids.includes(id)) return
+    const page = graph.getNode(id)
+    if (!page || page.childIds.length === 0) return
+    ids.push(id)
+  }
+  add(preferredPageId)
+  for (const page of pages) add(page.id)
+  return ids
 }
 
 function assignVariableGuids(

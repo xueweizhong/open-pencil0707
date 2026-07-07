@@ -9,8 +9,11 @@ export function localAutomationToken(command: string): string | null {
   return command === 'serve' ? devAutomationAuthToken : null
 }
 
-export function automationCorsOrigin(host: string | undefined): string {
-  return host ? `http://${host}:1420` : 'http://localhost:1420'
+export function automationCorsOrigin(host: string | undefined): string[] {
+  const configuredOrigin = host ? `http://${host}:1420` : null
+  return Array.from(
+    new Set([configuredOrigin, 'http://127.0.0.1:1420', 'http://localhost:1420'].filter(Boolean))
+  )
 }
 
 export function openPencilAutomationPlugin(command: string, host: string | undefined) {

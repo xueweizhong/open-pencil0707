@@ -1,5 +1,5 @@
 import { CheckCircle2, CircleAlert, Info, Minus, Square, X, XCircle } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { useAppMessages, type AppMessage } from "./messages";
 import { updateAppStorageRootSetting } from "./settings/app-settings-storage";
 import { readAppSettings, writeAppSettings } from "./settings/app-settings-storage";
@@ -21,6 +21,8 @@ import {
   WorkspaceSettingsIcon,
 } from "./workspace-shell/workspace-icons";
 import type { DesignProjectSummary, RecentDesignSummary, WorkspacePageKey } from "./workspace-shell/workspace-types";
+import type { UnlistenFn } from "@tauri-apps/api/event";
+import type { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import "./workspace-shell/WorkspaceShell.css";
 
 const editorUrl = "http://127.0.0.1:1420/";
@@ -30,12 +32,52 @@ const trustedEditorOrigin = "http://127.0.0.1:1420";
 const embeddedThemeMessageType = "gaotuya:set-theme";
 const embeddedThemeRequestMessageType = "gaotuya:request-theme-mode";
 const embeddedAppContextMessageType = "gaotuya:app-context";
+const embeddedAppContextRequestMessageType = "gaotuya:request-app-context";
 const embeddedNavigateHomeMessageType = "gaotuya:navigate-home";
 const embeddedOpenDesignFileMessageType = "gaotuya:open-design-file";
 const embeddedCreateBlankDesignFileMessageType = "gaotuya:create-blank-design-file";
 const embeddedBlankDesignFileCreatedMessageType = "gaotuya:blank-design-file-created";
 const embeddedMenuEventMessageType = "gtw-editor-menu-event";
+const embeddedAppMenuEventMessageType = "gtw-app-menu-event";
+const aiTaskRequestMessageType = "gtw-ai-task-request";
+const aiTaskResponseMessageType = "gtw-ai-task-response";
+const aiTaskProviderReadyMessageType = "gtw-ai-task-provider-ready";
+const aiTaskProviderRequestMessageType = "gtw-ai-task-provider-request";
+const aiTaskProviderResponseMessageType = "gtw-ai-task-provider-response";
+const pluginWindowOpenRequestMessageType = "gtw-plugin-window-open-request";
+const pluginWindowOpenResponseMessageType = "gtw-plugin-window-open-response";
+const pluginWindowRelayMessageType = "gtw-plugin-window-relay";
+const pluginWindowClosedMessageType = "gtw-plugin-window-closed";
+const pluginNativeRequestEvent = "gtw-plugin-native-request";
+const pluginNativeResponseEvent = "gtw-plugin-native-response";
 const recentDesignHistoryStorageKey = "gaotuya.recentDesignHistory.v1";
+const editorLaunchStorageKey = "gaotuya.editorLaunch.v1";
+
+type EditorLaunch = {
+  nonce: number;
+  filePath?: string;
+  blankFilePath?: string;
+};
+
+type BrowserPluginWindowBridge = {
+  kind: "browser";
+  child: Window;
+  editorSource: MessageEventSource;
+  editorOrigin: string;
+  pluginOrigin?: string;
+  cleanupId: number;
+};
+
+type NativePluginWindowBridge = {
+  kind: "native";
+  window: WebviewWindow;
+  label: string;
+  editorSource: MessageEventSource;
+  editorOrigin: string;
+  cleanup: UnlistenFn[];
+};
+
+type PluginWindowBridge = BrowserPluginWindowBridge | NativePluginWindowBridge;
 
 const navItems = [
   { key: "home", label: "工作台", icon: WorkspaceHomeIcon },
@@ -44,17 +86,39 @@ const navItems = [
 ] satisfies Array<{ key: WorkspacePageKey; label: string; icon: typeof WorkspaceHomeIcon }>;
 
 export function Workbench() {
-  const [page, setPage] = useState<WorkspacePageKey>("home");
+  const initialEditorLaunch = readEditorLaunchIntent();
+  const [page, setPage] = useState<WorkspacePageKey>(initialEditorLaunch ? "editor" : "home");
   const [searchValue, setSearchValue] = useState("");
   const [settings, setSettings] = useState(() => readAppSettings());
+  const settingsRef = useRef(settings);
   const [systemTheme, setSystemTheme] = useState(() => getSystemTheme("light"));
-  const [editorLaunch, setEditorLaunch] = useState<{ nonce: number; filePath?: string; blankFilePath?: string } | null>(null);
+  const [editorLaunch, setEditorLaunch] = useState<EditorLaunch | null>(initialEditorLaunch);
   const [designProjects, setDesignProjects] = useState<DesignProjectSummary[]>([]);
   const [designProjectsLoading, setDesignProjectsLoading] = useState(false);
   const [designProjectBusyAction, setDesignProjectBusyAction] = useState<"new" | "open" | "refresh" | "delete" | undefined>();
   const [recentDesignHistory, setRecentDesignHistory] = useState<RecentDesignSummary[]>(() => readRecentDesignHistory());
   const [aiStudioMounted, setAiStudioMounted] = useState(page === "ai-studio");
   const resolvedTheme = settings.themeMode === "auto" ? systemTheme : settings.themeMode;
+  const aiTaskProviderRef = useRef<{ source: MessageEventSource; origin: string } | null>(null);
+  const pendingAiTasksRef = useRef(
+    new Map<
+      string,
+      {
+        source: MessageEventSource;
+        origin: string;
+        id: string;
+        kind: unknown;
+        payload: unknown;
+        forwarded: boolean;
+        timeout: number;
+      }
+    >(),
+  );
+  const pluginWindowsRef = useRef(new Map<string, PluginWindowBridge>());
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -91,7 +155,7 @@ export function Workbench() {
       const { id, method, payload } = event.data as {
         id?: string;
         method?: string;
-        payload?: { kind?: string; detail?: Record<string, unknown>; path?: string; bytes?: ArrayBuffer } | RemoveBackgroundDesktopRequest;
+        payload?: { kind?: string; detail?: Record<string, unknown>; path?: string; bytes?: ArrayBuffer; pluginId?: string; relativePath?: string } | RemoveBackgroundDesktopRequest;
       };
       if (!id) return;
       try {
@@ -134,7 +198,44 @@ export function Workbench() {
           const bridgePayload = payload as { path?: string; bytes?: ArrayBuffer } | undefined;
           if (!bridgePayload?.path || !bridgePayload.bytes) throw new Error("写入设计文件缺少 path 或 bytes。");
           await getDesktopRuntime()?.writeAbsoluteFile?.(bridgePayload.path, bridgePayload.bytes);
+          void refreshDesignProjects();
           event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true }, { targetOrigin: event.origin });
+          return;
+        }
+        if (method === "listDesignProjects") {
+          const result = await getDesktopRuntime()?.listDesignProjects?.();
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: result ?? [] }, { targetOrigin: event.origin });
+          return;
+        }
+        if (method === "listPlugins") {
+          const result = await getDesktopRuntime()?.listPlugins?.();
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: result ?? { plugins: [], errors: [] } }, { targetOrigin: event.origin });
+          return;
+        }
+        if (method === "readPluginFile") {
+          const bridgePayload = payload as { pluginId?: string; relativePath?: string } | undefined;
+          if (!bridgePayload?.pluginId || !bridgePayload.relativePath) throw new Error("读取插件文件缺少 pluginId 或 relativePath。");
+          const result = await getDesktopRuntime()?.readPluginFile?.(bridgePayload.pluginId, bridgePayload.relativePath);
+          if (!result) throw new Error("读取插件文件失败。");
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: event.origin, transfer: [result] });
+          return;
+        }
+        if (method === "revealPluginDirectory") {
+          await getDesktopRuntime()?.revealPluginDirectory?.();
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: { ok: true } }, { targetOrigin: event.origin });
+          return;
+        }
+        if (method === "listLocalLogoAssets") {
+          const result = await getDesktopRuntime()?.listLocalLogoAssets?.();
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: result ?? [] }, { targetOrigin: event.origin });
+          return;
+        }
+        if (method === "readLocalLogoAsset") {
+          const bridgePayload = payload as { relativePath?: string } | undefined;
+          if (!bridgePayload?.relativePath) throw new Error("读取 Logo 缺少 relativePath。");
+          const result = await getDesktopRuntime()?.readLocalLogoAsset?.(bridgePayload.relativePath);
+          if (!result) throw new Error("读取 Logo 文件失败。");
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: event.origin, transfer: [result] });
           return;
         }
         throw new Error(`当前工作台暂不支持桌面能力：${method || "unknown"}`);
@@ -205,13 +306,285 @@ export function Workbench() {
         return next;
       });
     };
+    const handleEmbeddedAppContextRequest = (event: MessageEvent) => {
+      if (!isTrustedDesktopRuntimeOrigin(event.origin) || event.data?.type !== embeddedAppContextRequestMessageType || !event.source) return;
+      const currentSettings = settingsRef.current;
+      event.source.postMessage(
+        {
+          type: embeddedAppContextMessageType,
+          appKey: event.data?.appKey,
+          active: true,
+          profile: {
+            avatarDataUrl: currentSettings.profile.avatarDataUrl,
+            fullName: currentSettings.profile.fullName,
+          },
+          logo: {
+            bridgeLogoDataUrl: currentSettings.logo.bridgeLogoDataUrl,
+          },
+        },
+        { targetOrigin: event.origin },
+      );
+    };
+    const handleAiTaskMessage = (event: MessageEvent) => {
+      if (!isTrustedDesktopRuntimeOrigin(event.origin)) return;
+      const data = event.data as { type?: unknown; id?: unknown; kind?: unknown; payload?: unknown; ok?: unknown; result?: unknown; error?: unknown; provider?: unknown } | null;
+      if (!data || typeof data.type !== "string") return;
+
+      if (data.type === aiTaskProviderReadyMessageType && data.provider === "ai-studio" && event.source) {
+        aiTaskProviderRef.current = { source: event.source, origin: event.origin };
+        pendingAiTasksRef.current.forEach((pending, pendingId) => {
+          if (pending.forwarded) return;
+          forwardAiTaskToProvider(pendingId, pending);
+        });
+        return;
+      }
+
+      if (data.type === aiTaskRequestMessageType && typeof data.id === "string" && event.source) {
+        const providerRequestId = createWorkbenchRequestId("ai-task");
+        const timeout = window.setTimeout(() => {
+          const pending = pendingAiTasksRef.current.get(providerRequestId);
+          if (!pending) return;
+          pendingAiTasksRef.current.delete(providerRequestId);
+          postWindowMessage(pending.source, { type: aiTaskResponseMessageType, id: pending.id, ok: false, error: "AIStudio 任务服务启动超时。" }, pending.origin);
+        }, 60_000);
+        const pending = { source: event.source, origin: event.origin, id: data.id, kind: data.kind, payload: data.payload, forwarded: false, timeout };
+        pendingAiTasksRef.current.set(providerRequestId, pending);
+        if (!aiTaskProviderRef.current) {
+          setAiStudioMounted(true);
+          return;
+        }
+        forwardAiTaskToProvider(providerRequestId, pending);
+        return;
+      }
+
+      if (data.type === aiTaskProviderResponseMessageType && typeof data.id === "string") {
+        const pending = pendingAiTasksRef.current.get(data.id);
+        if (!pending) return;
+        pendingAiTasksRef.current.delete(data.id);
+        window.clearTimeout(pending.timeout);
+        postWindowMessage(
+          pending.source,
+          { type: aiTaskResponseMessageType, id: pending.id, ok: data.ok === true, result: data.result, error: typeof data.error === "string" ? data.error : undefined },
+          pending.origin,
+          transferablesFromUnknown(data.result),
+        );
+      }
+    };
+    const forwardAiTaskToProvider = (
+      id: string,
+      pending: {
+        kind: unknown;
+        payload: unknown;
+        forwarded: boolean;
+      },
+    ) => {
+      const provider = aiTaskProviderRef.current;
+      const stored = pendingAiTasksRef.current.get(id);
+      if (!provider || !stored || stored.forwarded) return;
+      stored.forwarded = true;
+      postWindowMessage(
+        provider.source,
+        { type: aiTaskProviderRequestMessageType, id, kind: pending.kind, payload: pending.payload },
+        provider.origin,
+        transferablesFromUnknown(pending.payload),
+      );
+    };
+    const cleanupPluginBridge = (pluginId: string, notifyEditor = false) => {
+      const bridge = pluginWindowsRef.current.get(pluginId);
+      if (!bridge) return;
+      if (bridge.kind === "browser") {
+        window.clearInterval(bridge.cleanupId);
+      } else {
+        bridge.cleanup.forEach((fn) => fn());
+      }
+      pluginWindowsRef.current.delete(pluginId);
+      if (notifyEditor) {
+        postWindowMessage(
+          bridge.editorSource,
+          { type: pluginWindowClosedMessageType, pluginId },
+          bridge.editorOrigin,
+        );
+      }
+    };
+    const handleNativePluginRequest = (payload: unknown) => {
+      const request = payload as { pluginId?: unknown; pluginWindowLabel?: unknown; data?: unknown } | null;
+      const pluginId = typeof request?.pluginId === "string" ? request.pluginId : "";
+      const pluginWindowLabel = typeof request?.pluginWindowLabel === "string" ? request.pluginWindowLabel : "";
+      const requestData = request?.data;
+      if (!pluginId || !pluginWindowLabel) return;
+      const bridge = pluginWindowsRef.current.get(pluginId);
+      if (!bridge || bridge.kind !== "native" || bridge.label !== pluginWindowLabel) return;
+      postWindowMessage(
+        bridge.editorSource,
+        {
+          type: pluginWindowRelayMessageType,
+          pluginId,
+          pluginOrigin: "tauri://plugin-window",
+          data: requestData,
+        },
+        bridge.editorOrigin,
+      );
+    };
+    const handlePluginWindowMessage = (event: MessageEvent) => {
+      const data = event.data as {
+        type?: unknown;
+        id?: unknown;
+        pluginId?: unknown;
+        url?: unknown;
+        name?: unknown;
+        features?: unknown;
+        pluginOrigin?: unknown;
+        kind?: unknown;
+        data?: unknown;
+      } | null;
+      if (!data) return;
+
+      if (data.type === pluginWindowOpenRequestMessageType) {
+        if (event.origin !== trustedEditorOrigin || !event.source) return;
+        const pluginId = typeof data.pluginId === "string" ? data.pluginId : "";
+        const url = typeof data.url === "string" ? data.url : "";
+        const requestId = typeof data.id === "string" ? data.id : "";
+        if (!pluginId || !url || !requestId) return;
+
+        cleanupPluginBridge(pluginId);
+        if (isTauriDesktop()) {
+          void openNativePluginWindow(pluginId, url, typeof data.name === "string" ? data.name : undefined, typeof data.features === "string" ? data.features : undefined)
+            .then(async (nativeWindow) => {
+              const cleanup: UnlistenFn[] = [
+                await nativeWindow.window.once("tauri://destroyed", () => {
+                  cleanupPluginBridge(pluginId, true);
+                }),
+              ];
+              pluginWindowsRef.current.set(pluginId, {
+                kind: "native",
+                window: nativeWindow.window,
+                label: nativeWindow.label,
+                editorSource: event.source as MessageEventSource,
+                editorOrigin: event.origin,
+                cleanup,
+              });
+              postWindowMessage(
+                event.source as MessageEventSource,
+                { type: pluginWindowOpenResponseMessageType, id: requestId, pluginId, ok: true },
+                event.origin,
+              );
+            })
+            .catch((error) => {
+              postWindowMessage(
+                event.source as MessageEventSource,
+                {
+                  type: pluginWindowOpenResponseMessageType,
+                  id: requestId,
+                  pluginId,
+                  ok: false,
+                  error: error instanceof Error ? error.message : "插件窗口打开失败。",
+                },
+                event.origin,
+              );
+            });
+          return;
+        }
+        const child = window.open(
+          url,
+          typeof data.name === "string" ? data.name : `gaotuya-plugin-${pluginId}`,
+          typeof data.features === "string" ? data.features : undefined,
+        );
+        if (!child) {
+          postWindowMessage(
+            event.source,
+            {
+              type: pluginWindowOpenResponseMessageType,
+              id: requestId,
+              pluginId,
+              ok: false,
+              error: "插件窗口被浏览器拦截。",
+            },
+            event.origin,
+          );
+          return;
+        }
+
+        const cleanupId = window.setInterval(() => {
+          if (!child.closed) return;
+          cleanupPluginBridge(pluginId, true);
+        }, 1000);
+        pluginWindowsRef.current.set(pluginId, {
+          kind: "browser",
+          child,
+          editorSource: event.source,
+          editorOrigin: event.origin,
+          cleanupId,
+        });
+        postWindowMessage(
+          event.source,
+          { type: pluginWindowOpenResponseMessageType, id: requestId, pluginId, ok: true },
+          event.origin,
+        );
+        return;
+      }
+
+      if (data.type === pluginWindowRelayMessageType) {
+        if (event.origin !== trustedEditorOrigin) return;
+        const pluginId = typeof data.pluginId === "string" ? data.pluginId : "";
+        const bridge = pluginId ? pluginWindowsRef.current.get(pluginId) : undefined;
+        if (!bridge || event.source !== bridge.editorSource) return;
+        if (bridge.kind === "native") {
+          void emitNativePluginResponse(bridge.label, pluginId, data.data);
+        } else {
+          postPluginWindowMessage(
+            bridge.child,
+            data.data,
+            typeof data.pluginOrigin === "string" ? data.pluginOrigin : bridge.pluginOrigin,
+          );
+        }
+        return;
+      }
+
+      if (data.kind === "gaotuya.plugin.request") {
+        const bridge = [...pluginWindowsRef.current.entries()].find(([, item]) => item.kind === "browser" && item.child === event.source);
+        if (!bridge) return;
+        const [pluginId, state] = bridge;
+        if (state.kind !== "browser") return;
+        state.pluginOrigin = event.origin;
+        postWindowMessage(
+          state.editorSource,
+          {
+            type: pluginWindowRelayMessageType,
+            pluginId,
+            pluginOrigin: event.origin,
+            data,
+          },
+          state.editorOrigin,
+        );
+      }
+    };
     window.addEventListener("message", handleEmbeddedNavigation);
     window.addEventListener("message", handleEmbeddedThemeRequest);
+    window.addEventListener("message", handleEmbeddedAppContextRequest);
+    window.addEventListener("message", handleAiTaskMessage);
+    window.addEventListener("message", handlePluginWindowMessage);
+    let nativePluginUnlisten: UnlistenFn | undefined;
+    void import("@tauri-apps/api/event").then(({ listen }) =>
+      listen(pluginNativeRequestEvent, (event) => {
+        handleNativePluginRequest(event.payload);
+      }).then((fn) => {
+        nativePluginUnlisten = fn;
+      }),
+    ).catch(() => undefined);
     return () => {
       window.removeEventListener("message", handleDesktopRuntimeRequest);
       window.removeEventListener("message", handleLocalDirectoryRequest);
       window.removeEventListener("message", handleEmbeddedNavigation);
       window.removeEventListener("message", handleEmbeddedThemeRequest);
+      window.removeEventListener("message", handleEmbeddedAppContextRequest);
+      window.removeEventListener("message", handleAiTaskMessage);
+      window.removeEventListener("message", handlePluginWindowMessage);
+      nativePluginUnlisten?.();
+      pluginWindowsRef.current.forEach((bridge) => {
+        if (bridge.kind === "browser") window.clearInterval(bridge.cleanupId);
+        else bridge.cleanup.forEach((fn) => fn());
+      });
+      pluginWindowsRef.current.clear();
     };
   }, []);
 
@@ -227,6 +600,7 @@ export function Workbench() {
   }, [page]);
 
   const openEditor = async () => {
+    clearEditorLaunchIntent();
     setEditorLaunch(null);
     setPage("editor");
   };
@@ -251,8 +625,14 @@ export function Workbench() {
     void refreshDesignProjects();
   }, [editorLaunch, page]);
 
-  const openEditorCanvas = (filePath?: string) => {
-    setEditorLaunch({ nonce: Date.now(), filePath });
+  const openEditorCanvas = (filePath: string) => {
+    if (!filePath) {
+      void openEditor();
+      return;
+    }
+    const launch = { nonce: Date.now(), filePath };
+    writeEditorLaunchIntent(launch);
+    setEditorLaunch(launch);
     setPage("editor");
   };
 
@@ -268,7 +648,9 @@ export function Workbench() {
 
       const existingNames = designProjects.map((project) => project.folderName.split(/[\\/]/).pop() || project.name);
       const fileName = nextBlankDesignFileName(existingNames);
-      setEditorLaunch({ nonce: Date.now(), blankFilePath: joinLocalPath(designDirectory, fileName) });
+      const launch = { nonce: Date.now(), blankFilePath: joinLocalPath(designDirectory, fileName) };
+      writeEditorLaunchIntent(launch);
+      setEditorLaunch(launch);
       setPage("editor");
     } catch (error) {
       console.warn("[workbench] 创建空白设计文件失败", error);
@@ -319,14 +701,20 @@ export function Workbench() {
         return (
           <EmbeddedAppPage
             key={`editor-${editorLaunch.nonce}`}
+            appKey="editor"
             title="开始设计"
             url={editorUrl}
+            active={editorCanvasOpen}
             themeMode={settings.themeMode}
             resolvedTheme={resolvedTheme}
             profile={settings.profile}
+            logo={settings.logo}
             openFilePath={editorLaunch.filePath}
             blankFilePath={editorLaunch.blankFilePath}
             onBlankFileCreated={(path) => {
+              const launch = { nonce: editorLaunch.nonce, filePath: path };
+              writeEditorLaunchIntent(launch);
+              setEditorLaunch(launch);
               touchRecentDesignHistory(
                 {
                   documentId: `file:${path}`,
@@ -357,7 +745,7 @@ export function Workbench() {
           onCreateBlank={() => void createBlankDesignProject()}
           onOpenProject={(project) => void handleOpenDesignProject(project)}
           onDeleteProjects={(projects) => handleDeleteDesignProjects(projects)}
-          onOpenRecent={(entry) => entry.folderName && openEditorCanvas(entry.folderName)}
+          onOpenRecent={(entry) => entry.folderName ? openEditorCanvas(entry.folderName) : void openEditor()}
           onOpenSettings={() => setPage("settings")}
         />
       );
@@ -500,7 +888,7 @@ export function Workbench() {
           {page !== "ai-studio" ? <div className={pageHostClassName}>{renderPage()}</div> : null}
           {aiStudioMounted ? (
             <section className={page === "ai-studio" ? "gtw-ai-studio-route gtw-ai-studio-route--active" : "gtw-ai-studio-route gtw-ai-studio-route--standby"} aria-hidden={page !== "ai-studio"}>
-              <EmbeddedAppPage key="ai-studio" title="AI Studio" url={aiStudioUrl} themeMode={settings.themeMode} resolvedTheme={resolvedTheme} profile={settings.profile} />
+              <EmbeddedAppPage key="ai-studio" appKey="ai-studio" title="AI Studio" url={aiStudioUrl} active={page === "ai-studio"} themeMode={settings.themeMode} resolvedTheme={resolvedTheme} profile={settings.profile} logo={settings.logo} />
             </section>
           ) : null}
         </section>
@@ -528,6 +916,14 @@ async function controlDesktopWindow(action: "minimize" | "toggleMaximize" | "clo
   await currentWindow.close();
 }
 
+async function startDesktopWindowDragging(event: MouseEvent<HTMLElement>) {
+  if (event.button !== 0 || typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest("button")) return;
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  await getCurrentWindow().startDragging();
+}
+
 function WindowTitlebar() {
   const [showWindowsControls, setShowWindowsControls] = useState(false);
 
@@ -536,7 +932,7 @@ function WindowTitlebar() {
   }, []);
 
   return (
-    <div className="gtw-window-titlebar-spacer" data-tauri-drag-region>
+    <div className="gtw-window-titlebar-spacer" data-tauri-drag-region onMouseDown={(event) => void startDesktopWindowDragging(event)}>
       {showWindowsControls ? (
         <div className="gtw-window-controls" aria-label="窗口控制">
           <button type="button" className="gtw-window-control" aria-label="最小化" title="最小化" onClick={() => void controlDesktopWindow("minimize")}>
@@ -569,6 +965,135 @@ function readRecentDesignHistory(): RecentDesignSummary[] {
 
 function writeRecentDesignHistory(history: RecentDesignSummary[]) {
   window.localStorage.setItem(recentDesignHistoryStorageKey, JSON.stringify(history.slice(0, 12)));
+}
+
+function normalizeEditorLaunch(value: unknown): EditorLaunch | null {
+  const launch = value as Partial<EditorLaunch> | null;
+  if (!launch || typeof launch !== "object") return null;
+  const filePath = typeof launch.filePath === "string" && launch.filePath ? launch.filePath : undefined;
+  const blankFilePath = typeof launch.blankFilePath === "string" && launch.blankFilePath ? launch.blankFilePath : undefined;
+  if (!filePath && !blankFilePath) return null;
+  return {
+    nonce: typeof launch.nonce === "number" && Number.isFinite(launch.nonce) ? launch.nonce : Date.now(),
+    ...(filePath ? { filePath } : {}),
+    ...(blankFilePath && !filePath ? { blankFilePath } : {}),
+  };
+}
+
+function readEditorLaunchIntent(): EditorLaunch | null {
+  try {
+    const raw =
+      window.localStorage.getItem(editorLaunchStorageKey) ??
+      window.sessionStorage.getItem(editorLaunchStorageKey);
+    if (!raw) return null;
+    return normalizeEditorLaunch(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+function writeEditorLaunchIntent(launch: EditorLaunch) {
+  window.localStorage.setItem(editorLaunchStorageKey, JSON.stringify(launch));
+  window.sessionStorage.setItem(editorLaunchStorageKey, JSON.stringify(launch));
+}
+
+function clearEditorLaunchIntent() {
+  window.localStorage.removeItem(editorLaunchStorageKey);
+  window.sessionStorage.removeItem(editorLaunchStorageKey);
+}
+
+function createWorkbenchRequestId(prefix: string) {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return `${prefix}-${crypto.randomUUID()}`;
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function postWindowMessage(source: MessageEventSource, message: unknown, targetOrigin: string, transfer: Transferable[] = []) {
+  if ("postMessage" in source && typeof source.postMessage === "function") {
+    source.postMessage(message, { targetOrigin, transfer });
+  }
+}
+
+function postPluginWindowMessage(target: Window, message: unknown, targetOrigin?: string) {
+  target.postMessage(message, targetOrigin && targetOrigin !== "null" ? targetOrigin : "*");
+}
+
+function isTauriDesktop() {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+async function openNativePluginWindow(pluginId: string, url: string, name?: string, features?: string): Promise<{ label: string; window: WebviewWindow }> {
+  const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");
+  const width = readWindowFeatureNumber(features, "width", 960);
+  const height = readWindowFeatureNumber(features, "height", 720);
+  const resizable = !features || !/resizable\s*=\s*no/i.test(features);
+  const label = `plugin-${sanitizePluginWindowLabel(pluginId)}`;
+  const existing = await WebviewWindow.getByLabel(label);
+  if (existing) await existing.close().catch(() => undefined);
+  const pluginWindow = new WebviewWindow(label, {
+    url: appendPluginWindowLabel(url, label),
+    title: name || `搞图鸭插件 - ${pluginId}`,
+    width,
+    height,
+    minWidth: Math.min(width, 720),
+    minHeight: Math.min(height, 520),
+    resizable,
+    center: true,
+  });
+  await new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const timeout = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error("插件窗口创建超时。"));
+    }, 8000);
+    void pluginWindow.once("tauri://created", () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      resolve();
+    });
+    void pluginWindow.once("tauri://error", (event) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      reject(new Error(typeof event.payload === "string" ? event.payload : "插件窗口创建失败。"));
+    });
+  });
+  return { label, window: pluginWindow };
+}
+
+async function emitNativePluginResponse(label: string, pluginId: string, data: unknown) {
+  const { emitTo } = await import("@tauri-apps/api/event");
+  await emitTo(label, pluginNativeResponseEvent, { pluginId, data });
+}
+
+function readWindowFeatureNumber(features: string | undefined, key: "width" | "height", fallback: number) {
+  const match = features?.match(new RegExp(`${key}\\s*=\\s*(\\d+)`, "i"));
+  return match ? Math.max(1, Number(match[1])) : fallback;
+}
+
+function sanitizePluginWindowLabel(pluginId: string) {
+  const normalized = pluginId.replace(/[^a-zA-Z0-9_:/-]/g, "-");
+  return normalized || "local";
+}
+
+function appendPluginWindowLabel(url: string, label: string) {
+  try {
+    const next = new URL(url);
+    next.searchParams.set("gtwPluginWindowLabel", label);
+    return next.toString();
+  } catch {
+    const separator = url.includes("?") ? "&" : "?";
+    return `${url}${separator}gtwPluginWindowLabel=${encodeURIComponent(label)}`;
+  }
+}
+
+function transferablesFromUnknown(value: unknown): Transferable[] {
+  if (value instanceof ArrayBuffer) return [value];
+  if (!value || typeof value !== "object") return [];
+  const bytes = (value as { bytes?: unknown }).bytes;
+  if (bytes instanceof ArrayBuffer) return [bytes];
+  return [];
 }
 
 function touchRecentDesignHistory(project: DesignProjectSummary, setHistory: (updater: (current: RecentDesignSummary[]) => RecentDesignSummary[]) => void) {
@@ -725,22 +1250,30 @@ function buildEmbeddedAppUrl(url: string, themeMode: AppThemeMode, resolvedTheme
 }
 
 function EmbeddedAppPage({
+  appKey,
   title,
   url,
+  active,
   themeMode,
   resolvedTheme,
   profile,
+  logo,
   openFilePath,
   blankFilePath,
   onBlankFileCreated,
 }: {
+  appKey: "ai-studio" | "editor";
   title: string;
   url: string;
+  active: boolean;
   themeMode: AppThemeMode;
   resolvedTheme: AppResolvedTheme;
   profile: {
     avatarDataUrl: string;
     fullName: string;
+  };
+  logo: {
+    bridgeLogoDataUrl: string;
   };
   openFilePath?: string;
   blankFilePath?: string;
@@ -749,7 +1282,8 @@ function EmbeddedAppPage({
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const initialUrlRef = useRef(buildEmbeddedAppUrl(url, themeMode, resolvedTheme));
   const targetOrigin = new URL(url, window.location.href).origin;
-  const [iframeLoaded, setIframeLoaded] = useState(false);
+  const [iframeLoadVersion, setIframeLoadVersion] = useState(0);
+  const iframeLoaded = iframeLoadVersion > 0;
 
   const syncThemeToEmbeddedApp = () => {
     if (!iframeLoaded) return;
@@ -764,9 +1298,14 @@ function EmbeddedAppPage({
     iframeRef.current?.contentWindow?.postMessage(
       {
         type: embeddedAppContextMessageType,
+        appKey,
+        active,
         profile: {
           avatarDataUrl: profile.avatarDataUrl,
           fullName: profile.fullName,
+        },
+        logo: {
+          bridgeLogoDataUrl: logo.bridgeLogoDataUrl,
         },
       },
       targetOrigin,
@@ -797,15 +1336,15 @@ function EmbeddedAppPage({
 
   useEffect(() => {
     syncThemeToEmbeddedApp();
-  }, [iframeLoaded, profile.avatarDataUrl, profile.fullName, resolvedTheme, themeMode]);
+  }, [active, appKey, iframeLoadVersion, logo.bridgeLogoDataUrl, profile.avatarDataUrl, profile.fullName, resolvedTheme, themeMode]);
 
   useEffect(() => {
     openDesignFileInEmbeddedApp();
-  }, [iframeLoaded, openFilePath]);
+  }, [iframeLoadVersion, openFilePath]);
 
   useEffect(() => {
     createBlankDesignFileInEmbeddedApp();
-  }, [blankFilePath, iframeLoaded]);
+  }, [blankFilePath, iframeLoadVersion]);
 
   useEffect(() => {
     if (!onBlankFileCreated) return;
@@ -823,13 +1362,20 @@ function EmbeddedAppPage({
   }, [onBlankFileCreated, targetOrigin]);
 
   useEffect(() => {
-    if (targetOrigin !== trustedEditorOrigin) return;
     let cancelled = false;
     let unlisten: (() => void) | undefined;
 
     void import("@tauri-apps/api/event").then(({ listen }) =>
       listen<string>("menu-event", (event) => {
-        if (cancelled || !iframeLoaded) return;
+        if (cancelled || !iframeLoaded || !active) return;
+        iframeRef.current?.contentWindow?.postMessage(
+          {
+            type: embeddedAppMenuEventMessageType,
+            id: event.payload,
+          },
+          targetOrigin,
+        );
+        if (targetOrigin !== trustedEditorOrigin) return;
         iframeRef.current?.contentWindow?.postMessage(
           {
             type: embeddedMenuEventMessageType,
@@ -850,7 +1396,7 @@ function EmbeddedAppPage({
       cancelled = true;
       unlisten?.();
     };
-  }, [iframeLoaded, targetOrigin]);
+  }, [active, iframeLoaded, targetOrigin]);
 
   return (
     <section className="gtw-embedded-app-page" aria-label={title}>
@@ -860,7 +1406,7 @@ function EmbeddedAppPage({
         title={title}
         src={initialUrlRef.current}
         onLoad={() => {
-          setIframeLoaded(true);
+          setIframeLoadVersion((version) => version + 1);
         }}
       />
     </section>

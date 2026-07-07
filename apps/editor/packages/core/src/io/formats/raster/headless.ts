@@ -3,6 +3,7 @@ import type { CanvasKit } from 'canvaskit-wasm'
 import type { SceneGraph } from '@open-pencil/scene-graph'
 
 import { SkiaRenderer } from '#core/canvas'
+import { fontManager } from '#core/text/fonts'
 
 import { renderNodesToImage, renderThumbnail, type ExportFormat } from './render'
 
@@ -13,7 +14,7 @@ export async function initCanvasKit(): Promise<CanvasKit> {
   if (cachedCk) return cachedCk
   const CanvasKitInit = (await import('canvaskit-wasm/full')).default
   const ckPath = import.meta.resolve('canvaskit-wasm/full')
-  const binDir = new URL('.', ckPath).pathname
+  const binDir = decodeURIComponent(new URL('.', ckPath).pathname)
   cachedCk = await CanvasKitInit({ locateFile: (file: string) => binDir + file })
   return cachedCk
 }
@@ -27,6 +28,12 @@ async function getRenderer(): Promise<{ ck: CanvasKit; renderer: SkiaRenderer }>
   renderer.viewportWidth = 1
   renderer.viewportHeight = 1
   renderer.dpr = 1
+  fontManager.setOnlineFontProviders({
+    google: false,
+    fontsource: false,
+    bunny: false,
+    fontshare: false
+  })
   await renderer.loadFonts()
   cachedRenderer = renderer
   return { ck, renderer }

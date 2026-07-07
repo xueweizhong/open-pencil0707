@@ -10,8 +10,16 @@ import {
 
 import { createPenActions } from './shapes/pen'
 import { adoptNodesIntoSection as adoptNodesIntoSectionImpl } from './shapes/section-adopt'
-import type { EditorContext } from './types'
+import type { EditorContext, Tool } from './types'
 export type { PenDragOptions } from './shapes/pen'
+
+export type ToolDrawHandler = (bounds: {
+  x: number
+  y: number
+  width: number
+  height: number
+  parentId?: string
+}) => string | null
 
 const BLACK_FILL: Fill = {
   type: 'SOLID',
@@ -32,6 +40,8 @@ const DEFAULT_FILLS: Record<string, Fill> = {
 }
 
 export function createShapeActions(ctx: EditorContext) {
+  const toolDrawHandlers = new Map<Tool, ToolDrawHandler>()
+
   function createShape(
     type: NodeType,
     x: number,
@@ -84,8 +94,30 @@ export function createShapeActions(ctx: EditorContext) {
     ctx.setActiveTool(tool)
   }
 
+  function registerToolDrawHandler(tool: Tool, handler: ToolDrawHandler) {
+    toolDrawHandlers.set(tool, handler)
+    return () => {
+      if (toolDrawHandlers.get(tool) === handler) toolDrawHandlers.delete(tool)
+    }
+  }
+
+  function createToolNode(
+    tool: Tool,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    parentId?: string
+  ): string | null {
+    const handler = toolDrawHandlers.get(tool)
+    if (!handler) return null
+    return handler({ x, y, width, height, parentId })
+  }
+
   return {
     createShape,
+    createToolNode,
+    registerToolDrawHandler,
     ...penActions,
     adoptNodesIntoSection: (sectionId: string) => adoptNodesIntoSectionImpl(ctx, sectionId),
     setTool

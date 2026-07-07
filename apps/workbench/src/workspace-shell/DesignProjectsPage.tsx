@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { FilePlus2, FolderOpen, Grid2X2, List, ListChecks, Loader2, Plus, RefreshCw, Settings, Trash2 } from "lucide-react";
+import {
+  FolderOpen,
+  Grid2X2,
+  List,
+  ListChecks,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Settings,
+  Trash2,
+} from "lucide-react";
 import { readAppSettings } from "../settings/app-settings-storage";
 import { readBlobFileFromStoredDirectory } from "../settings/file-system-provider";
 import type { DesignProjectSummary, RecentDesignSummary } from "./workspace-types";
@@ -38,16 +48,30 @@ export function DesignProjectsPage({
   const [batchActionsOpen, setBatchActionsOpen] = useState(false);
   const [selectedProjectIds, setSelectedProjectIds] = useState<Set<string>>(() => new Set());
   const [deleteConfirmActive, setDeleteConfirmActive] = useState(false);
+  const [timeNow, setTimeNow] = useState(() => Date.now());
   const settings = readAppSettings();
-  const hasDesignDirectory = Boolean(settings.directories.designFiles.displayPath || settings.storageRoot.displayPath);
+  const hasDesignDirectory = Boolean(
+    settings.directories.designFiles.displayPath || settings.storageRoot.displayPath,
+  );
   const normalizedQuery = searchValue.trim().toLowerCase();
   const filteredProjects = normalizedQuery
-    ? projects.filter((project) => `${project.name} ${project.folderName}`.toLowerCase().includes(normalizedQuery))
+    ? projects.filter((project) =>
+        `${project.name} ${project.folderName}`.toLowerCase().includes(normalizedQuery),
+      )
     : projects;
-  const visibleRecents = recentDesignHistory.filter((entry) => !normalizedQuery || `${entry.name} ${entry.folderName ?? ""}`.toLowerCase().includes(normalizedQuery));
+  const visibleRecents = [
+    ...recentDesignHistory.filter(
+      (entry) =>
+        !normalizedQuery ||
+        `${entry.name} ${entry.folderName ?? ""}`.toLowerCase().includes(normalizedQuery),
+    ),
+  ]
+    .sort((left, right) => timestampOf(right.openedAt) - timestampOf(left.openedAt))
+    .slice(0, 5);
   const selectedCount = selectedProjectIds.size;
   const filteredProjectIds = filteredProjects.map(getProjectSelectionId);
-  const allFilteredSelected = filteredProjectIds.length > 0 && filteredProjectIds.every((id) => selectedProjectIds.has(id));
+  const allFilteredSelected =
+    filteredProjectIds.length > 0 && filteredProjectIds.every((id) => selectedProjectIds.has(id));
 
   useEffect(() => {
     setSelectedProjectIds((current) => {
@@ -60,6 +84,11 @@ export function DesignProjectsPage({
   useEffect(() => {
     setDeleteConfirmActive(false);
   }, [selectedProjectIds]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setTimeNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const toggleProjectSelection = (project: DesignProjectSummary) => {
     const id = getProjectSelectionId(project);
@@ -90,7 +119,9 @@ export function DesignProjectsPage({
       setDeleteConfirmActive(true);
       return;
     }
-    const selectedProjects = projects.filter((project) => selectedProjectIds.has(getProjectSelectionId(project)));
+    const selectedProjects = projects.filter((project) =>
+      selectedProjectIds.has(getProjectSelectionId(project)),
+    );
     await onDeleteProjects(selectedProjects);
     clearSelection();
     setDeleteConfirmActive(false);
@@ -103,7 +134,12 @@ export function DesignProjectsPage({
           <h1>设计项目</h1>
         </div>
         <div className="gtw-design-projects-actions" aria-label="设计项目操作">
-          <button type="button" className="gtw-design-action gtw-design-action--primary" onClick={onCreateBlank} disabled={Boolean(busyAction)}>
+          <button
+            type="button"
+            className="gtw-design-action gtw-design-action--primary"
+            onClick={onCreateBlank}
+            disabled={Boolean(busyAction)}
+          >
             {busyAction === "new" ? <Loader2 size={16} /> : <Plus size={16} />}
             <span>新建空画板</span>
           </button>
@@ -117,8 +153,8 @@ export function DesignProjectsPage({
       {!hasDesignDirectory ? (
         <div className="gtw-design-directory-warning">
           <div>
-            <strong>当前还没有设置设计文件目录</strong>
-            <p>到全局设置里选择搞图鸭工作目录后，这里会读取真实本地设计文件。</p>
+            <strong>当前还没有设置设计目录</strong>
+            <p>到全局设置里选择搞图鸭工作目录后，这里会读取真实设计文件。</p>
           </div>
           <button type="button" className="gtw-design-action" onClick={onOpenSettings}>
             <Settings size={16} />
@@ -127,11 +163,8 @@ export function DesignProjectsPage({
         </div>
       ) : null}
 
-      <section className="gtw-design-project-section" aria-label="本地设计项目">
-        <div className="gtw-design-section-head">
-          <div>
-            <h2>本地设计文件</h2>
-          </div>
+      <section className="gtw-design-project-section" aria-label="设计项目">
+        <div className="gtw-design-section-head gtw-design-section-head--actions-only">
           <div className="gtw-design-section-tools" aria-label="项目列表操作">
             <button
               type="button"
@@ -144,35 +177,69 @@ export function DesignProjectsPage({
               <span>批量操作</span>
             </button>
             <div className="gtw-design-view-toggle" aria-label="切换项目视图">
-              <button type="button" className={viewMode === "grid" ? "is-active" : ""} onClick={() => setViewMode("grid")} aria-pressed={viewMode === "grid"} title="网格视图">
+              <button
+                type="button"
+                className={viewMode === "grid" ? "is-active" : ""}
+                onClick={() => setViewMode("grid")}
+                aria-pressed={viewMode === "grid"}
+                title="网格视图"
+              >
                 <Grid2X2 size={15} />
               </button>
-              <button type="button" className={viewMode === "list" ? "is-active" : ""} onClick={() => setViewMode("list")} aria-pressed={viewMode === "list"} title="列表视图">
+              <button
+                type="button"
+                className={viewMode === "list" ? "is-active" : ""}
+                onClick={() => setViewMode("list")}
+                aria-pressed={viewMode === "list"}
+                title="列表视图"
+              >
                 <List size={15} />
               </button>
             </div>
-            <button type="button" className="gtw-design-refresh" onClick={onRefresh} disabled={loading || Boolean(busyAction)}>
-              {loading || busyAction === "refresh" ? <Loader2 size={15} /> : <RefreshCw size={15} />}
+            <button
+              type="button"
+              className="gtw-design-refresh"
+              onClick={onRefresh}
+              disabled={loading || Boolean(busyAction)}
+            >
+              {loading || busyAction === "refresh" ? (
+                <Loader2 size={15} />
+              ) : (
+                <RefreshCw size={15} />
+              )}
               <span>刷新</span>
             </button>
           </div>
         </div>
 
         {batchActionsOpen && filteredProjects.length > 0 ? (
-          <div className={`gtw-design-batch-bar${selectedCount > 0 ? " gtw-design-batch-bar--active" : ""}`}>
+          <div
+            className={`gtw-design-batch-bar${selectedCount > 0 ? " gtw-design-batch-bar--active" : ""}`}
+          >
             <div className="gtw-design-batch-status">
-              <span>{selectedCount > 0 ? `已选择 ${selectedCount} 个项目` : "请选择要操作的项目"}</span>
+              <span>
+                {selectedCount > 0 ? `已选择 ${selectedCount} 个项目` : "请选择要操作的项目"}
+              </span>
             </div>
             <div className="gtw-design-batch-actions">
               <button
                 type="button"
                 className="gtw-design-light-action"
-                onClick={() => setSelectedProjectIds(allFilteredSelected ? new Set() : new Set(filteredProjectIds))}
+                onClick={() =>
+                  setSelectedProjectIds(
+                    allFilteredSelected ? new Set() : new Set(filteredProjectIds),
+                  )
+                }
                 disabled={Boolean(busyAction)}
               >
                 {allFilteredSelected ? "取消全选" : "全选"}
               </button>
-              <button type="button" className="gtw-design-danger-action" onClick={() => void handleDeleteSelectedProjects()} disabled={selectedCount === 0 || Boolean(busyAction)}>
+              <button
+                type="button"
+                className="gtw-design-danger-action"
+                onClick={() => void handleDeleteSelectedProjects()}
+                disabled={selectedCount === 0 || Boolean(busyAction)}
+              >
                 {busyAction === "delete" ? <Loader2 size={14} /> : <Trash2 size={14} />}
                 <span>{deleteConfirmActive ? `确认删除 ${selectedCount} 个` : "删除所选"}</span>
               </button>
@@ -183,7 +250,7 @@ export function DesignProjectsPage({
         {loading && projects.length === 0 ? (
           <div className="gtw-design-project-empty">
             <Loader2 size={20} />
-            <p>正在读取本地设计文件...</p>
+            <p>正在读取设计文件...</p>
           </div>
         ) : filteredProjects.length > 0 && viewMode === "grid" ? (
           <div className="gtw-design-project-grid" aria-label="项目网格">
@@ -196,6 +263,7 @@ export function DesignProjectsPage({
                 onOpen={() => onOpenProject(project)}
                 onToggleSelection={() => toggleProjectSelection(project)}
                 selectionEnabled={batchActionsOpen}
+                timeNow={timeNow}
               />
             ))}
           </div>
@@ -216,8 +284,12 @@ export function DesignProjectsPage({
         ) : (
           <div className="gtw-design-project-empty">
             <FolderOpen size={24} />
-            <h3>{hasDesignDirectory ? "还没有本地设计文件" : "未连接设计目录"}</h3>
-            <p>{hasDesignDirectory ? "新建空画板并保存到设计目录后，这里会显示真实本地项目。" : "到全局设置里选择搞图鸭工作目录，就能读取本地设计文件。"}</p>
+            <h3>{hasDesignDirectory ? "还没有设计文件" : "未连接设计目录"}</h3>
+            <p>
+              {hasDesignDirectory
+                ? "新建空画板并保存到设计目录后，这里会显示真实项目。"
+                : "到全局设置里选择搞图鸭工作目录，就能读取设计文件。"}
+            </p>
           </div>
         )}
       </section>
@@ -229,17 +301,17 @@ export function DesignProjectsPage({
           </div>
         </div>
         {visibleRecents.length > 0 ? (
-          <div className="gtw-design-recent-list">
+          <div
+            className="gtw-design-project-grid gtw-design-project-grid--recent"
+            aria-label="最近打开项目"
+          >
             {visibleRecents.map((summary) => (
-              <button key={`${summary.documentId}:${summary.openedAt}`} type="button" className="gtw-design-recent-item" onClick={() => onOpenRecent(summary)} disabled={Boolean(busyAction)}>
-                <span className="gtw-design-recent-icon">
-                  <FilePlus2 size={16} />
-                </span>
-                <span className="gtw-design-recent-copy">
-                  <strong>{summary.name}</strong>
-                  <small>{formatRecentMeta(summary)}</small>
-                </span>
-              </button>
+              <RecentProjectCard
+                key={`${summary.documentId}:${summary.openedAt}`}
+                summary={summary}
+                disabled={Boolean(busyAction)}
+                onOpen={() => onOpenRecent(summary)}
+              />
             ))}
           </div>
         ) : (
@@ -259,6 +331,7 @@ function ProjectGridItem({
   onOpen,
   onToggleSelection,
   selectionEnabled,
+  timeNow,
 }: {
   project: DesignProjectSummary;
   selected: boolean;
@@ -266,19 +339,35 @@ function ProjectGridItem({
   onOpen(): void;
   onToggleSelection(): void;
   selectionEnabled: boolean;
+  timeNow: number;
 }) {
   return (
     <div className={`gtw-design-project-card${selected && selectionEnabled ? " is-selected" : ""}`}>
       {selectionEnabled ? (
-        <button type="button" className="gtw-design-project-select" aria-label={selected ? `取消选择 ${project.name}` : `选择 ${project.name}`} aria-pressed={selected} onClick={onToggleSelection} disabled={disabled}>
+        <button
+          type="button"
+          className="gtw-design-project-select"
+          aria-label={selected ? `取消选择 ${project.name}` : `选择 ${project.name}`}
+          aria-pressed={selected}
+          onClick={onToggleSelection}
+          disabled={disabled}
+        >
           <span aria-hidden="true" />
         </button>
       ) : null}
-      <button type="button" className="gtw-design-project-open" onClick={selectionEnabled ? onToggleSelection : onOpen} disabled={disabled}>
-        <ProjectPreview project={project} />
+      <button
+        type="button"
+        className="gtw-design-project-open"
+        onClick={selectionEnabled ? onToggleSelection : onOpen}
+        disabled={disabled}
+      >
+        <ProjectPreview
+          folderName={project.folderName}
+          previewRelativePath={project.previewRelativePath}
+        />
         <div className="gtw-design-project-card-copy">
           <strong>{project.name}</strong>
-          <span>{formatProjectMeta(project)}</span>
+          <span>{formatEditedTime(project.updatedAt, timeNow)}</span>
         </div>
       </button>
     </div>
@@ -303,25 +392,78 @@ function ProjectListItem({
   return (
     <div className={`gtw-design-project-row${selected && selectionEnabled ? " is-selected" : ""}`}>
       {selectionEnabled ? (
-        <button type="button" className="gtw-design-project-select" aria-label={selected ? `取消选择 ${project.name}` : `选择 ${project.name}`} aria-pressed={selected} onClick={onToggleSelection} disabled={disabled}>
+        <button
+          type="button"
+          className="gtw-design-project-select"
+          aria-label={selected ? `取消选择 ${project.name}` : `选择 ${project.name}`}
+          aria-pressed={selected}
+          onClick={onToggleSelection}
+          disabled={disabled}
+        >
           <span aria-hidden="true" />
         </button>
       ) : null}
-      <button type="button" className="gtw-design-project-row-open" onClick={selectionEnabled ? onToggleSelection : onOpen} disabled={disabled}>
-        <ProjectPreview project={project} compact />
+      <button
+        type="button"
+        className="gtw-design-project-row-open"
+        onClick={selectionEnabled ? onToggleSelection : onOpen}
+        disabled={disabled}
+      >
+        <ProjectPreview
+          folderName={project.folderName}
+          previewRelativePath={project.previewRelativePath}
+          compact
+        />
         <span className="gtw-design-project-row-main">
           <strong>{project.name}</strong>
           <small>{project.folderName}</small>
         </span>
         <span>{formatDateTime(project.updatedAt)}</span>
-        <span>OpenPencil</span>
         <span>文件</span>
       </button>
     </div>
   );
 }
 
-function ProjectPreview({ project, compact = false }: { project: DesignProjectSummary; compact?: boolean }) {
+function RecentProjectCard({
+  summary,
+  disabled,
+  onOpen,
+}: {
+  summary: RecentDesignSummary;
+  disabled: boolean;
+  onOpen(): void;
+}) {
+  return (
+    <div className="gtw-design-project-card">
+      <button
+        type="button"
+        className="gtw-design-project-open"
+        onClick={onOpen}
+        disabled={disabled}
+      >
+        <ProjectPreview
+          folderName={summary.folderName}
+          previewRelativePath={summary.previewRelativePath}
+        />
+        <div className="gtw-design-project-card-copy">
+          <strong>{summary.name}</strong>
+          <span>{formatRecentMeta(summary)}</span>
+        </div>
+      </button>
+    </div>
+  );
+}
+
+function ProjectPreview({
+  folderName,
+  previewRelativePath,
+  compact = false,
+}: {
+  folderName?: string;
+  previewRelativePath?: string;
+  compact?: boolean;
+}) {
   const [imageUrl, setImageUrl] = useState<string>();
   const objectUrlRef = useRef<string | undefined>(undefined);
 
@@ -330,7 +472,7 @@ function ProjectPreview({ project, compact = false }: { project: DesignProjectSu
       URL.revokeObjectURL(objectUrlRef.current);
       objectUrlRef.current = undefined;
     }
-    if (!project.previewRelativePath) {
+    if (!previewRelativePath) {
       setImageUrl(undefined);
       return;
     }
@@ -338,7 +480,7 @@ function ProjectPreview({ project, compact = false }: { project: DesignProjectSu
     let cancelled = false;
     const loadPreview = async () => {
       try {
-        const blob = await readBlobFileFromStoredDirectory("designFiles", `${project.folderName}/${project.previewRelativePath}`);
+        const blob = await readBlobFileFromStoredDirectory("designFiles", previewRelativePath);
         if (!blob || cancelled) return;
         const objectUrl = URL.createObjectURL(blob);
         objectUrlRef.current = objectUrl;
@@ -356,21 +498,20 @@ function ProjectPreview({ project, compact = false }: { project: DesignProjectSu
         objectUrlRef.current = undefined;
       }
     };
-  }, [project.folderName, project.previewRelativePath]);
+  }, [folderName, previewRelativePath]);
 
   return (
-    <div className={`gtw-design-project-preview${compact ? " gtw-design-project-preview--compact" : ""}${imageUrl ? " gtw-design-project-preview--image" : ""}`} aria-hidden="true">
-      {imageUrl ? <img src={imageUrl} alt="" loading="lazy" /> : <span>OpenPencil</span>}
+    <div
+      className={`gtw-design-project-preview${compact ? " gtw-design-project-preview--compact" : ""}${imageUrl ? " gtw-design-project-preview--image" : ""}`}
+      aria-hidden="true"
+    >
+      {imageUrl ? <img src={imageUrl} alt="" loading="lazy" /> : null}
     </div>
   );
 }
 
 function getProjectSelectionId(project: DesignProjectSummary) {
   return project.documentRelativePath;
-}
-
-function formatProjectMeta(project: DesignProjectSummary) {
-  return `${formatDateTime(project.updatedAt)} · OpenPencil 文件`;
 }
 
 function formatRecentMeta(summary: RecentDesignSummary) {
@@ -381,4 +522,26 @@ function formatDateTime(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "刚刚";
   return `${date.getFullYear()}-${`${date.getMonth() + 1}`.padStart(2, "0")}-${`${date.getDate()}`.padStart(2, "0")} ${`${date.getHours()}`.padStart(2, "0")}:${`${date.getMinutes()}`.padStart(2, "0")}`;
+}
+
+function formatEditedTime(value: string, now: number) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "刚刚编辑";
+  const diffMs = now - date.getTime();
+  if (diffMs < 60_000) return "刚刚编辑";
+  const minute = 60_000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+  const month = 30 * day;
+  const year = 365 * day;
+  if (diffMs < hour) return `${Math.floor(diffMs / minute)} 分钟前编辑`;
+  if (diffMs < day) return `${Math.floor(diffMs / hour)} 小时前编辑`;
+  if (diffMs < month) return `${Math.floor(diffMs / day)} 天前编辑`;
+  if (diffMs < year) return `${Math.floor(diffMs / month)} 个月前编辑`;
+  return `${Math.floor(diffMs / year)} 年前编辑`;
+}
+
+function timestampOf(value: string) {
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? 0 : time;
 }

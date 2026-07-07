@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Download, ImageIcon } from 'lucide-react';
+import { Check, Download, ImageIcon, Type } from 'lucide-react';
 import { useAppMessages } from '../messages';
 import { getDesktopRuntime, type RemoteResourceCenterData } from '../settings/file-system-provider';
 import { GalleryMasonry } from './GalleryMasonry';
@@ -14,19 +14,35 @@ type RemoteResourceState =
 
 type ResourceGalleryDisplayItem = ResourceGalleryItem & { filterId?: string };
 type RemoteLogoItem = RemoteResourceCenterData['logos'][number];
-type LogoDownloadFilter = 'all' | RemoteResourceDownloadStatus;
+type RemoteFontItem = NonNullable<RemoteResourceCenterData['fonts']>[number];
+type LibraryDownloadFilter = 'all' | RemoteResourceDownloadStatus;
+type FontFamilyGroup = {
+  family: string;
+  displayName: string;
+  items: RemoteFontItem[];
+  downloadStatus: RemoteResourceDownloadStatus;
+  selected: boolean;
+  partiallySelected: boolean;
+};
 
 const remotePrimaryCategories: ResourcePrimaryCategory[] = [
   { id: 'templates', label: '设计模板' },
   { id: 'logos', label: 'LOGO' },
+  { id: 'fonts', label: '字体' },
 ];
 
-const logoDownloadFilters: Array<{ value: LogoDownloadFilter; label: string }> = [
+const libraryDownloadFilters: Array<{ value: LibraryDownloadFilter; label: string }> = [
   { value: 'all', label: '全部' },
   { value: 'downloaded', label: '已下载' },
   { value: 'update-available', label: '有更新' },
   { value: 'not-downloaded', label: '未下载' },
 ];
+
+const knownFontFamilyLabels: Record<string, string> = {
+  'AlibabaPuHuiTi-3': '阿里巴巴普惠体 3',
+  AlibabaPuHuiTi: '阿里巴巴普惠体',
+};
+const logoPageSize = 72;
 
 export function ResourceCenterPage({ searchValue }: { searchValue: string }) {
   const appMessages = useAppMessages();
@@ -37,14 +53,20 @@ export function ResourceCenterPage({ searchValue }: { searchValue: string }) {
     return cached ? { status: 'loaded', data: cached } : { status: 'idle' };
   });
   const [selectedLogoPaths, setSelectedLogoPaths] = useState<Set<string>>(() => new Set());
-  const [logoDownloadFilter, setLogoDownloadFilter] = useState<LogoDownloadFilter>('all');
+  const [selectedFontPaths, setSelectedFontPaths] = useState<Set<string>>(() => new Set());
+  const [logoDownloadFilter, setLogoDownloadFilter] = useState<LibraryDownloadFilter>('all');
+  const [fontDownloadFilter, setFontDownloadFilter] = useState<LibraryDownloadFilter>('all');
   const [logoDownloadStatuses, setLogoDownloadStatuses] = useState<RemoteResourceDownloadStatusMap>({});
+  const [fontDownloadStatuses, setFontDownloadStatuses] = useState<RemoteResourceDownloadStatusMap>({});
   const [checkingDownloadedLogos, setCheckingDownloadedLogos] = useState(false);
+  const [checkingDownloadedFonts, setCheckingDownloadedFonts] = useState(false);
   const [isDownloadingLogos, setIsDownloadingLogos] = useState(false);
+  const [isDownloadingFonts, setIsDownloadingFonts] = useState(false);
   const [downloadingTemplateId, setDownloadingTemplateId] = useState<string>();
+  const [visibleLogoCount, setVisibleLogoCount] = useState(logoPageSize);
 
   useEffect(() => {
-    if (remoteState.status === 'loaded') {
+    if (remoteState.status !== 'idle') {
       return;
     }
 
@@ -54,7 +76,6 @@ export function ResourceCenterPage({ searchValue }: { searchValue: string }) {
       .then((data) => {
         if (!cancelled) {
           setRemoteState({ status: 'loaded', data });
-          setActivePrimaryCategory('templates');
         }
       })
       .catch((error: unknown) => {
@@ -66,7 +87,7 @@ export function ResourceCenterPage({ searchValue }: { searchValue: string }) {
     return () => {
       cancelled = true;
     };
-  }, [remoteState.status]);
+  }, []);
 
   const remoteResourceModel = useMemo(() => {
     if (remoteState.status !== 'loaded') return undefined;
@@ -82,8 +103,22 @@ export function ResourceCenterPage({ searchValue }: { searchValue: string }) {
     if (remoteState.status !== 'loaded') return [];
     return filterLogoItems(remoteState.data.logos, activeFormatFilter, normalizedQuery, logoDownloadFilter, logoDownloadStatuses);
   }, [activeFormatFilter, logoDownloadFilter, logoDownloadStatuses, normalizedQuery, remoteState]);
+  const renderedLogoItems = useMemo(() => visibleLogoItems.slice(0, visibleLogoCount), [visibleLogoCount, visibleLogoItems]);
+  const logoStatusCheckItems = useMemo(() => {
+    if (remoteState.status !== 'loaded' || activePrimaryCategory !== 'logos') return [];
+    return logoDownloadFilter === 'all' ? renderedLogoItems : remoteState.data.logos;
+  }, [activePrimaryCategory, logoDownloadFilter, remoteState, renderedLogoItems]);
 
   const visibleLogoPathSet = useMemo(() => new Set(visibleLogoItems.map((item) => item.relativePath)), [visibleLogoItems]);
+  const visibleFontItems = useMemo(() => {
+    if (remoteState.status !== 'loaded') return [];
+    return filterFontItems(remoteState.data.fonts ?? [], activeFormatFilter, normalizedQuery, fontDownloadFilter, fontDownloadStatuses);
+  }, [activeFormatFilter, fontDownloadFilter, fontDownloadStatuses, normalizedQuery, remoteState]);
+  const visibleFontPathSet = useMemo(() => new Set(visibleFontItems.map((item) => item.relativePath)), [visibleFontItems]);
+  const visibleFontFamilyGroups = useMemo(
+    () => groupFontItemsByFamily(visibleFontItems, fontDownloadStatuses, selectedFontPaths),
+    [fontDownloadStatuses, selectedFontPaths, visibleFontItems],
+  );
 
   useEffect(() => {
     if (!primaryCategories.some((category) => category.id === activePrimaryCategory)) {
@@ -92,10 +127,18 @@ export function ResourceCenterPage({ searchValue }: { searchValue: string }) {
   }, [activePrimaryCategory, primaryCategories]);
 
   useEffect(() => {
+    if (activePrimaryCategory === 'fonts' && activeFormatFilter !== 'all') {
+      setActiveFormatFilter('all');
+      return;
+    }
     if (!formatFilters.some((filter) => filter.id === activeFormatFilter)) {
       setActiveFormatFilter(formatFilters[0]?.id ?? 'all');
     }
-  }, [activeFormatFilter, formatFilters]);
+  }, [activeFormatFilter, activePrimaryCategory, formatFilters]);
+
+  useEffect(() => {
+    setVisibleLogoCount(logoPageSize);
+  }, [activeFormatFilter, logoDownloadFilter, normalizedQuery]);
 
   useEffect(() => {
     setSelectedLogoPaths((current) => {
@@ -105,28 +148,57 @@ export function ResourceCenterPage({ searchValue }: { searchValue: string }) {
   }, [visibleLogoPathSet]);
 
   useEffect(() => {
+    setSelectedFontPaths((current) => {
+      const next = new Set([...current].filter((path) => visibleFontPathSet.has(path)));
+      return next.size === current.size ? current : next;
+    });
+  }, [visibleFontPathSet]);
+
+  useEffect(() => {
     if (remoteState.status !== 'loaded') {
-      setLogoDownloadStatuses({});
+      setLogoDownloadStatuses((current) => (hasDownloadStatuses(current) ? {} : current));
+      setFontDownloadStatuses((current) => (hasDownloadStatuses(current) ? {} : current));
       return;
     }
     const desktopRuntime = getDesktopRuntime();
     if (!desktopRuntime?.readRemoteLibraryDownloadStatuses) {
-      setLogoDownloadStatuses({});
+      if (activePrimaryCategory === 'logos') setLogoDownloadStatuses({});
+      if (activePrimaryCategory === 'fonts') setFontDownloadStatuses({});
       return;
     }
     let cancelled = false;
-    setCheckingDownloadedLogos(true);
-    desktopRuntime.readRemoteLibraryDownloadStatuses('logo', remoteState.data.logos)
-      .then((statuses) => {
-        if (!cancelled) setLogoDownloadStatuses(statuses);
-      })
-      .finally(() => {
-        if (!cancelled) setCheckingDownloadedLogos(false);
-      });
+    if (activePrimaryCategory === 'logos') {
+      const missingLogoStatusItems = logoStatusCheckItems.filter((item) => !logoDownloadStatuses[item.relativePath]);
+      if (missingLogoStatusItems.length === 0) {
+        return;
+      }
+      setCheckingDownloadedLogos(true);
+      desktopRuntime.readRemoteLibraryDownloadStatuses('logo', missingLogoStatusItems)
+        .then((statuses) => {
+          if (!cancelled) {
+            setLogoDownloadStatuses((current) => mergeDownloadStatuses(current, statuses));
+          }
+        })
+        .catch((error) => {
+          console.warn('[workbench] 读取 LOGO 下载状态失败', error);
+        })
+        .finally(() => {
+          if (!cancelled) setCheckingDownloadedLogos(false);
+        });
+    } else if (activePrimaryCategory === 'fonts') {
+      setCheckingDownloadedFonts(true);
+      desktopRuntime.readRemoteLibraryDownloadStatuses('font', remoteState.data.fonts ?? [])
+        .then((statuses) => {
+          if (!cancelled) setFontDownloadStatuses(statuses);
+        })
+        .finally(() => {
+          if (!cancelled) setCheckingDownloadedFonts(false);
+        });
+    }
     return () => {
       cancelled = true;
     };
-  }, [remoteState]);
+  }, [activePrimaryCategory, logoStatusCheckItems, remoteState]);
 
   const categoryFilteredItems = !remoteResourceModel || activeFormatFilter === 'all'
     ? galleryItems
@@ -149,6 +221,21 @@ export function ResourceCenterPage({ searchValue }: { searchValue: string }) {
   }, [visibleLogoItems]);
 
   const clearLogoSelection = useCallback(() => setSelectedLogoPaths(new Set()), []);
+  const toggleFontFamilySelection = useCallback((family: string, relativePaths: string[]) => {
+    setSelectedFontPaths((current) => {
+      const next = new Set(current);
+      const allSelected = relativePaths.every((relativePath) => next.has(relativePath));
+      for (const relativePath of relativePaths) {
+        if (allSelected) next.delete(relativePath);
+        else next.add(relativePath);
+      }
+      return next;
+    });
+  }, []);
+  const selectAllVisibleFonts = useCallback(() => {
+    setSelectedFontPaths(new Set(visibleFontItems.map((item) => item.relativePath)));
+  }, [visibleFontItems]);
+  const clearFontSelection = useCallback(() => setSelectedFontPaths(new Set()), []);
 
   const downloadSelectedLogos = useCallback(async () => {
     const desktopRuntime = getDesktopRuntime();
@@ -209,6 +296,71 @@ export function ResourceCenterPage({ searchValue }: { searchValue: string }) {
     }
   }, [appMessages, clearLogoSelection, logoDownloadStatuses, selectedLogoPaths, visibleLogoItems]);
 
+  const downloadSelectedFonts = useCallback(async () => {
+    const desktopRuntime = getDesktopRuntime();
+    if (!desktopRuntime?.downloadRemoteLibraryFile) {
+      appMessages.error({ title: '当前环境不能下载字体', description: '内嵌资源运行时不可用。' });
+      return;
+    }
+
+    const selectedItems = visibleFontItems.filter((item) => selectedFontPaths.has(item.relativePath));
+    const downloadableItems = selectedItems.filter((item) => (fontDownloadStatuses[item.relativePath] ?? 'not-downloaded') !== 'downloaded');
+    const skippedCount = selectedItems.length - downloadableItems.length;
+    if (selectedItems.length === 0) {
+      appMessages.warning({ title: '还没有选择字体', description: '先勾选需要下载的字体。' });
+      return;
+    }
+    if (downloadableItems.length === 0) {
+      appMessages.success({ title: '字体已经下载过', description: `已选择的 ${selectedItems.length} 个字体都是本地最新版本。`, dedupeKey: 'resource-font-download' });
+      clearFontSelection();
+      return;
+    }
+
+    setIsDownloadingFonts(true);
+    try {
+      let completed = 0;
+      let installed = 0;
+      const completedPaths: string[] = [];
+      appMessages.info({
+        title: '正在下载字体',
+        description: skippedCount > 0 ? `跳过 ${skippedCount} 个已下载字体，准备下载 ${downloadableItems.length} 个。` : `准备下载 ${downloadableItems.length} 个字体。`,
+        dedupeKey: 'resource-font-download',
+        progressPercent: 0,
+        durationMs: 60_000,
+      });
+      for (const item of downloadableItems) {
+        const result = await desktopRuntime.downloadRemoteLibraryFile('font', item.relativePath, item.family, item.weight, item.style, item);
+        completed += 1;
+        if (result.installed) installed += 1;
+        completedPaths.push(item.relativePath);
+        appMessages.info({
+          title: '正在下载字体',
+          description: `${completed}/${downloadableItems.length} · ${Math.round((completed / downloadableItems.length) * 100)}%`,
+          dedupeKey: 'resource-font-download',
+          progressPercent: Math.round((completed / downloadableItems.length) * 100),
+          durationMs: 60_000,
+        });
+      }
+      setFontDownloadStatuses((current) => {
+        const next = { ...current };
+        completedPaths.forEach((relativePath) => {
+          next[relativePath] = 'downloaded';
+        });
+        return next;
+      });
+      appMessages.success({
+        title: '字体下载完成',
+        description: `已保存 ${downloadableItems.length} 个字体到本地字体库，${installed} 个已安装到系统用户字体目录。`,
+        dedupeKey: 'resource-font-download',
+      });
+      clearFontSelection();
+    } catch (error) {
+      appMessages.error({ title: '字体下载失败', description: error instanceof Error ? error.message : '请检查字体资源和网络连接。', dedupeKey: 'resource-font-download', durationMs: 8000 });
+    } finally {
+      setIsDownloadingFonts(false);
+    }
+  }, [appMessages, clearFontSelection, fontDownloadStatuses, selectedFontPaths, visibleFontItems]);
+
   const downloadTemplate = useCallback(async (item: ResourceGalleryItem) => {
     if (remoteState.status !== 'loaded') return;
     const templateId = item.id.replace(/^template:/, '');
@@ -235,13 +387,16 @@ export function ResourceCenterPage({ searchValue }: { searchValue: string }) {
   }, [appMessages, remoteState]);
 
   const isLogoCategory = activePrimaryCategory === 'logos' && remoteState.status === 'loaded';
+  const isFontCategory = activePrimaryCategory === 'fonts' && remoteState.status === 'loaded';
+  const isTemplateCategory = activePrimaryCategory === 'templates';
+  const isTemplateEmpty = isTemplateCategory && remoteState.status === 'loaded' && filteredGalleryItems.length === 0;
 
   return (
     <section className="gtw-resources-page" aria-label="资源中心">
       <header className="gtw-resources-header">
         <div>
           <h1>资源中心</h1>
-          <p>{remoteState.status === 'loaded' ? '浏览线上模板和 LOGO，按需下载到本地素材库。' : '正在连接线上资源，加载真实模板和 LOGO。'}</p>
+          <p>{remoteState.status === 'loaded' ? '浏览线上模板、LOGO 和字体，按需下载到本地资源库。' : '正在连接线上资源，加载真实模板、LOGO 和字体。'}</p>
         </div>
       </header>
 
@@ -254,17 +409,21 @@ export function ResourceCenterPage({ searchValue }: { searchValue: string }) {
       </nav>
 
       <div className="gtw-resource-filter-row">
-        <div className="gtw-gallery-toolbar">
-          {formatFilters.map((filter) => (
-            <button key={filter.id} type="button" className={filter.id === activeFormatFilter ? 'gtw-filter-chip gtw-filter-chip--active' : 'gtw-filter-chip'} onClick={() => setActiveFormatFilter(filter.id)}>
-              {filter.label}
-            </button>
-          ))}
-        </div>
+        {isFontCategory ? (
+          <div className="gtw-gallery-toolbar" aria-hidden="true" />
+        ) : (
+          <div className="gtw-gallery-toolbar">
+            {formatFilters.map((filter) => (
+              <button key={filter.id} type="button" className={filter.id === activeFormatFilter ? 'gtw-filter-chip gtw-filter-chip--active' : 'gtw-filter-chip'} onClick={() => setActiveFormatFilter(filter.id)}>
+                {filter.label}
+              </button>
+            ))}
+          </div>
+        )}
         {isLogoCategory ? (
           <div className="gtw-resource-manage-toolbar">
             <div className="gtw-resource-download-filter" aria-label="LOGO 下载状态筛选">
-              {logoDownloadFilters.map((filter) => (
+              {libraryDownloadFilters.map((filter) => (
                 <button key={filter.value} type="button" className={logoDownloadFilter === filter.value ? 'active' : ''} onClick={() => setLogoDownloadFilter(filter.value)}>
                   {filter.label}
                 </button>
@@ -277,25 +436,93 @@ export function ResourceCenterPage({ searchValue }: { searchValue: string }) {
               下载 {selectedLogoPaths.size > 0 ? selectedLogoPaths.size : ''}
             </button>
           </div>
+        ) : isFontCategory ? (
+          <div className="gtw-resource-manage-toolbar">
+            <div className="gtw-resource-download-filter" aria-label="字体下载状态筛选">
+              {libraryDownloadFilters.map((filter) => (
+                <button key={filter.value} type="button" className={fontDownloadFilter === filter.value ? 'active' : ''} onClick={() => setFontDownloadFilter(filter.value)}>
+                  {filter.label}
+                </button>
+              ))}
+            </div>
+            <button className="gtw-secondary-button" type="button" onClick={selectAllVisibleFonts} disabled={visibleFontItems.length === 0 || checkingDownloadedFonts}>全选</button>
+            <button className="gtw-secondary-button" type="button" onClick={clearFontSelection} disabled={selectedFontPaths.size === 0}>取消</button>
+            <button className="gtw-primary-button" type="button" onClick={downloadSelectedFonts} disabled={selectedFontPaths.size === 0 || isDownloadingFonts}>
+              <Download size={16} aria-hidden="true" />
+              下载 {selectedFontPaths.size > 0 ? selectedFontPaths.size : ''}
+            </button>
+          </div>
         ) : null}
       </div>
 
-      <section className="gtw-gallery-panel">
+      <section className={isTemplateEmpty ? 'gtw-gallery-panel gtw-gallery-panel--plain' : 'gtw-gallery-panel'}>
         {remoteState.status === 'loading' ? <div className="gtw-resource-status">正在同步线上资源...</div> : null}
         {remoteState.status === 'error' ? <div className="gtw-resource-status gtw-resource-status--error">{remoteState.error}</div> : null}
         {isLogoCategory ? (
           visibleLogoItems.length > 0 ? (
-            <LogoResourceGrid items={visibleLogoItems} selectedPaths={selectedLogoPaths} onToggleSelection={toggleLogoSelection} downloadStatuses={logoDownloadStatuses} />
+            <>
+              <LogoResourceGrid items={renderedLogoItems} selectedPaths={selectedLogoPaths} onToggleSelection={toggleLogoSelection} downloadStatuses={logoDownloadStatuses} />
+              {renderedLogoItems.length < visibleLogoItems.length ? (
+                <button type="button" className="gtw-resource-load-more" onClick={() => setVisibleLogoCount((count) => count + logoPageSize)}>
+                  加载更多 LOGO（{visibleLogoItems.length - renderedLogoItems.length}）
+                </button>
+              ) : null}
+            </>
           ) : (
             <div className="gtw-resource-status">当前分类还没有 LOGO。</div>
+          )
+        ) : isFontCategory ? (
+          visibleFontItems.length > 0 ? (
+            <FontResourceGrid groups={visibleFontFamilyGroups} onToggleFamilySelection={toggleFontFamilySelection} />
+          ) : (
+            <div className="gtw-resource-status">{remoteState.data.fontsStatus?.ok === false ? `字体资源读取失败：${remoteState.data.fontsStatus.message}` : '当前分类还没有字体。'}</div>
           )
         ) : filteredGalleryItems.length > 0 ? (
           <GalleryMasonry items={filteredGalleryItems} columns={5} minColumnWidth={248} className="gtw-resource-masonry" onItemDownload={activePrimaryCategory === 'templates' && !downloadingTemplateId ? downloadTemplate : undefined} />
         ) : remoteState.status === 'loaded' ? (
-          <div className="gtw-resource-status">当前分类还没有资源。</div>
+          <div className={isTemplateEmpty ? 'gtw-resource-status gtw-resource-status--plain' : 'gtw-resource-status'}>当前分类还没有资源。</div>
         ) : null}
       </section>
     </section>
+  );
+}
+
+function FontResourceGrid({
+  groups,
+  onToggleFamilySelection,
+}: {
+  groups: FontFamilyGroup[];
+  onToggleFamilySelection(family: string, relativePaths: string[]): void;
+}) {
+  return (
+    <div className="gtw-font-family-grid" aria-label="线上字体家族列表">
+      {groups.map((group) => {
+        const relativePaths = group.items.map((item) => item.relativePath);
+        return (
+          <article key={group.family} className={group.selected ? 'gtw-font-family-card gtw-font-family-card--selected' : 'gtw-font-family-card'}>
+            <button
+              type="button"
+              className={group.partiallySelected ? 'gtw-logo-resource-select gtw-logo-resource-select--mixed' : 'gtw-logo-resource-select'}
+              onClick={() => onToggleFamilySelection(group.family, relativePaths)}
+              aria-label={`${group.selected ? '取消选择' : '选择'} ${group.displayName}`}
+              aria-pressed={group.selected}
+            >
+              {group.selected || group.partiallySelected ? <Check size={15} aria-hidden="true" /> : null}
+            </button>
+            <div className="gtw-font-family-head">
+              <div className="gtw-font-resource-icon" aria-hidden="true">
+                <Type size={24} />
+              </div>
+              <div className="gtw-font-resource-meta">
+                <span className={`gtw-logo-resource-download-badge gtw-logo-resource-download-badge--${group.downloadStatus}`}>{logoDownloadStatusLabel(group.downloadStatus)}</span>
+                <strong title={group.displayName}>{group.displayName}</strong>
+                <span>{group.items.length} 个样式 · {formatFamilySize(group.items)} · {formatDate(latestFontUpdatedAt(group.items))}</span>
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </div>
   );
 }
 
@@ -406,6 +633,7 @@ export function buildRemoteResourceModel(data: RemoteResourceCenterData): {
     filtersByPrimary: {
       templates: buildTemplateFilters(data),
       logos: buildLogoFilters(data),
+      fonts: buildFontFilters(data),
     },
     itemsByPrimary: {
       templates: data.templates.map((template, index) => ({
@@ -420,6 +648,7 @@ export function buildRemoteResourceModel(data: RemoteResourceCenterData): {
         filterId: getTemplateFilterId(template),
       })),
       logos: [],
+      fonts: [],
     },
   };
 }
@@ -434,6 +663,21 @@ function buildLogoFilters(data: RemoteResourceCenterData): ResourceFilterOption[
   return [{ id: 'all', label: '全部 LOGO' }, ...groupNames.map((group) => ({ id: `group:${group}`, label: group }))];
 }
 
+function buildFontFilters(data: RemoteResourceCenterData): ResourceFilterOption[] {
+  const fontItems = data.fonts ?? [];
+  const familyLabels = new Map<string, string>();
+  for (const group of groupFontItemsByFamily(fontItems, {}, new Set())) {
+    familyLabels.set(group.family, group.displayName);
+  }
+  const families = [...familyLabels.keys()].sort((left, right) => {
+    return (familyLabels.get(left) ?? left).localeCompare(familyLabels.get(right) ?? right, 'zh-Hans-CN');
+  });
+  return [
+    { id: 'all', label: '全部字体' },
+    ...families.map((family) => ({ id: `family:${family}`, label: familyLabels.get(family) ?? family })),
+  ];
+}
+
 function getTemplateFilterId(template: RemoteResourceCenterData['templates'][number]) {
   return `tag:${(template.tags[0] || template.category || '').trim()}`;
 }
@@ -442,7 +686,7 @@ export function filterLogoItems(
   logos: RemoteLogoItem[],
   activeFormatFilter: string,
   normalizedQuery: string,
-  downloadFilter: LogoDownloadFilter,
+  downloadFilter: LibraryDownloadFilter,
   downloadStatuses: RemoteResourceDownloadStatusMap,
 ) {
   return logos
@@ -450,6 +694,115 @@ export function filterLogoItems(
     .filter((item) => !normalizedQuery || `${item.displayName} ${item.relativePath}`.toLowerCase().includes(normalizedQuery))
     .filter((item) => downloadFilter === 'all' || (downloadStatuses[item.relativePath] ?? 'not-downloaded') === downloadFilter)
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.displayName.localeCompare(right.displayName, 'zh-Hans-CN'));
+}
+
+export function filterFontItems(
+  fonts: RemoteFontItem[],
+  activeFormatFilter: string,
+  normalizedQuery: string,
+  downloadFilter: LibraryDownloadFilter,
+  downloadStatuses: RemoteResourceDownloadStatusMap,
+) {
+  return fonts
+    .filter((item) => activeFormatFilter === 'all' || fontFamilyGroupKey(item) === activeFormatFilter.replace(/^family:/, ''))
+    .filter((item) => !normalizedQuery || `${item.displayName} ${item.familyDisplayName ?? ''} ${fontFamilyGroupKey(item)} ${item.style ?? ''} ${item.relativePath}`.toLowerCase().includes(normalizedQuery))
+    .filter((item) => downloadFilter === 'all' || (downloadStatuses[item.relativePath] ?? 'not-downloaded') === downloadFilter)
+    .sort((left, right) => fontDisplayTitle(left).localeCompare(fontDisplayTitle(right), 'zh-Hans-CN') || left.relativePath.localeCompare(right.relativePath));
+}
+
+function fontDisplayTitle(item: RemoteFontItem) {
+  return item.displayName || item.family || fileBaseName(item.relativePath);
+}
+
+function fontFamilyGroupKey(item: RemoteFontItem) {
+  return normalizeFontFamilyName(item.family || stripFontStyleSuffix(item.displayName) || fileBaseName(item.relativePath));
+}
+
+function groupFontItemsByFamily(
+  items: RemoteFontItem[],
+  downloadStatuses: RemoteResourceDownloadStatusMap,
+  selectedPaths: Set<string>,
+): FontFamilyGroup[] {
+  const byFamily = new Map<string, RemoteFontItem[]>();
+  for (const item of items) {
+    const family = fontFamilyGroupKey(item);
+    const familyItems = byFamily.get(family) ?? [];
+    familyItems.push(item);
+    byFamily.set(family, familyItems);
+  }
+  return [...byFamily.entries()]
+    .map(([family, familyItems]) => {
+      const sortedItems = [...familyItems].sort(compareFontStyles);
+      const selectedCount = sortedItems.filter((item) => selectedPaths.has(item.relativePath)).length;
+      return {
+        family,
+        displayName: fontFamilyDisplayName(sortedItems, family),
+        items: sortedItems,
+        downloadStatus: familyDownloadStatus(sortedItems, downloadStatuses),
+        selected: selectedCount === sortedItems.length,
+        partiallySelected: selectedCount > 0 && selectedCount < sortedItems.length,
+      };
+    })
+    .sort((left, right) => left.displayName.localeCompare(right.displayName, 'zh-Hans-CN'));
+}
+
+function fontFamilyDisplayName(items: RemoteFontItem[], family: string) {
+  const manifestDisplayName = items.find((item) => item.familyDisplayName?.trim())?.familyDisplayName?.trim();
+  if (manifestDisplayName) return manifestDisplayName;
+  if (knownFontFamilyLabels[family]) return knownFontFamilyLabels[family];
+  const localized = items
+    .map((item) => stripFontStyleSuffix(item.displayName))
+    .find((name) => name && name !== family && /[\u3400-\u9fff]/.test(name));
+  return localized || family;
+}
+
+function familyDownloadStatus(
+  items: RemoteFontItem[],
+  downloadStatuses: RemoteResourceDownloadStatusMap,
+): RemoteResourceDownloadStatus {
+  const statuses = items.map((item) => downloadStatuses[item.relativePath] ?? 'not-downloaded');
+  if (statuses.some((status) => status === 'update-available')) return 'update-available';
+  if (statuses.every((status) => status === 'downloaded')) return 'downloaded';
+  return 'not-downloaded';
+}
+
+function fontStyleLabel(item: RemoteFontItem) {
+  const parts = [item.style, item.weight ? String(item.weight) : undefined].filter(Boolean);
+  return parts.length > 0 ? parts.join(' / ') : 'Regular';
+}
+
+function compareFontStyles(left: RemoteFontItem, right: RemoteFontItem) {
+  return (left.weight ?? 400) - (right.weight ?? 400) || fontStyleLabel(left).localeCompare(fontStyleLabel(right), 'zh-Hans-CN');
+}
+
+function latestFontUpdatedAt(items: RemoteFontItem[]) {
+  return items.map((item) => item.updatedAt).sort((left, right) => right.localeCompare(left))[0] ?? '';
+}
+
+function formatFamilySize(items: RemoteFontItem[]) {
+  const total = items.reduce((sum, item) => sum + (item.size ?? 0), 0);
+  return formatFileSize(total || undefined);
+}
+
+function stripFontStyleSuffix(value: string | undefined) {
+  return (value ?? '')
+    .replace(/\.(ttf|otf|ttc|otc|woff2?)$/i, '')
+    .replace(/[-_]+(Thin|Extra\s*Light|Light|Regular|Medium|Semi\s*Bold|SemiBold|Bold|Extra\s*Bold|ExtraBold|Heavy|Black|Italic|\d{2,3})$/i, '')
+    .replace(/\b(Thin|Extra\s*Light|Light|Regular|Medium|Semi\s*Bold|SemiBold|Bold|Extra\s*Bold|ExtraBold|Heavy|Black|Italic)\b/gi, '')
+    .replace(/[-_\s]+$/g, '')
+    .trim();
+}
+
+function normalizeFontFamilyName(value: string) {
+  return stripFontStyleSuffix(value)
+    .replace(/--+(Thin|Extra\s*Light|Light|Regular|Medium|Semi\s*Bold|SemiBold|Bold|Extra\s*Bold|ExtraBold|Heavy|Black|Italic|\d{2,3})$/i, '')
+    .replace(/-(Thin|Extra\s*Light|Light|Regular|Medium|Semi\s*Bold|SemiBold|Bold|Extra\s*Bold|ExtraBold|Heavy|Black|Italic|\d{2,3})$/i, '')
+    .replace(/[-_\s]+$/g, '')
+    .trim();
+}
+
+function fileBaseName(relativePath: string) {
+  return stripFontStyleSuffix(relativePath.split('/').at(-1));
 }
 
 function buildResourcePalette(index: number, kind: 'template' | 'logo') {
@@ -463,6 +816,24 @@ function logoDownloadStatusLabel(status: RemoteResourceDownloadStatus) {
   if (status === 'downloaded') return '已下载';
   if (status === 'update-available') return '有更新';
   return '未下载';
+}
+
+function hasDownloadStatuses(statuses: RemoteResourceDownloadStatusMap) {
+  return Object.keys(statuses).length > 0;
+}
+
+function mergeDownloadStatuses(
+  current: RemoteResourceDownloadStatusMap,
+  incoming: RemoteResourceDownloadStatusMap,
+) {
+  let changed = false;
+  const next = { ...current };
+  for (const [relativePath, status] of Object.entries(incoming)) {
+    if (next[relativePath] === status) continue;
+    next[relativePath] = status;
+    changed = true;
+  }
+  return changed ? next : current;
 }
 
 function formatFileSize(size: number | undefined) {

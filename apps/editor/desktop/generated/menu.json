@@ -67,11 +67,13 @@
     "items": [
       {
         "id": "edit.undo",
-        "label": "撤销"
+        "label": "撤销",
+        "accelerator": "CmdOrCtrl+Z"
       },
       {
         "id": "edit.redo",
-        "label": "重做"
+        "label": "重做",
+        "accelerator": "CmdOrCtrl+Shift+Z"
       },
       {
         "type": "separator"
@@ -97,7 +99,8 @@
       },
       {
         "id": "selection.duplicate",
-        "label": "克隆"
+        "label": "克隆",
+        "accelerator": "CmdOrCtrl+D"
       },
       {
         "id": "selection.delete",
@@ -108,7 +111,8 @@
       },
       {
         "id": "selection.selectAll",
-        "label": "全选"
+        "label": "全选",
+        "accelerator": "CmdOrCtrl+A"
       }
     ]
   },
@@ -117,15 +121,18 @@
     "items": [
       {
         "id": "view.zoom100",
-        "label": "缩放到 100%"
+        "label": "缩放到 100%",
+        "accelerator": "CmdOrCtrl+0"
       },
       {
         "id": "view.zoomFit",
-        "label": "适应屏幕"
+        "label": "适应屏幕",
+        "accelerator": "CmdOrCtrl+1"
       },
       {
         "id": "view.zoomSelection",
-        "label": "适应所选内容"
+        "label": "适应所选内容",
+        "accelerator": "CmdOrCtrl+2"
       },
       {
         "id": "zoom-in",
@@ -181,38 +188,46 @@
     "items": [
       {
         "id": "selection.group",
-        "label": "编组所选内容"
+        "label": "编组所选内容",
+        "accelerator": "CmdOrCtrl+G"
       },
       {
         "id": "selection.frameSelection",
-        "label": "为所选内容添加画框"
+        "label": "为所选内容添加画框",
+        "accelerator": "CmdOrCtrl+Alt+G"
       },
       {
         "id": "selection.ungroup",
-        "label": "取消编组"
+        "label": "取消编组",
+        "accelerator": "CmdOrCtrl+Shift+G"
       },
       {
         "type": "separator"
       },
       {
         "id": "selection.booleanUnion",
-        "label": "合并所选内容"
+        "label": "合并所选内容",
+        "accelerator": "Alt+Shift+U"
       },
       {
         "id": "selection.booleanSubtract",
-        "label": "减去所选内容"
+        "label": "减去所选内容",
+        "accelerator": "Alt+Shift+S"
       },
       {
         "id": "selection.booleanIntersect",
-        "label": "相交所选内容"
+        "label": "相交所选内容",
+        "accelerator": "Alt+Shift+I"
       },
       {
         "id": "selection.booleanExclude",
-        "label": "排除所选内容"
+        "label": "排除所选内容",
+        "accelerator": "Alt+Shift+E"
       },
       {
         "id": "selection.flatten",
-        "label": "扁平化"
+        "label": "扁平化",
+        "accelerator": "Alt+Shift+F"
       },
       {
         "id": "selection.outlineText",
@@ -227,15 +242,18 @@
       },
       {
         "id": "selection.createComponent",
-        "label": "创建组件"
+        "label": "创建组件",
+        "accelerator": "CmdOrCtrl+Alt+K"
       },
       {
         "id": "selection.createComponentSet",
-        "label": "创建组件集"
+        "label": "创建组件集",
+        "accelerator": "CmdOrCtrl+Shift+K"
       },
       {
         "id": "selection.detachInstance",
-        "label": "分离实例"
+        "label": "分离实例",
+        "accelerator": "CmdOrCtrl+Alt+B"
       },
       {
         "type": "separator"

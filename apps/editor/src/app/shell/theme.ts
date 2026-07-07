@@ -33,17 +33,19 @@ function readHostThemeSettingFromUrl(): AppTheme | null {
 }
 
 function writeHostThemeSetting(value: AppTheme): void {
-  if (!IS_BROWSER || !('localStorage' in globalThis)) return
-  globalThis.localStorage.setItem(HOST_THEME_STORAGE_KEY, value)
+  hostTheme.value = value
 }
 
 const initialHostThemeSetting = readHostThemeSettingFromUrl()
+const hostTheme = useLocalStorage<AppTheme>(
+  HOST_THEME_STORAGE_KEY,
+  initialHostThemeSetting ?? DEFAULT_THEME
+)
+const theme = useLocalStorage<AppTheme>(THEME_STORAGE_KEY, initialHostThemeSetting ?? DEFAULT_THEME)
 if (initialHostThemeSetting) {
   writeHostThemeSetting(initialHostThemeSetting)
-  globalThis.localStorage.setItem(THEME_STORAGE_KEY, initialHostThemeSetting)
+  theme.value = initialHostThemeSetting
 }
-
-const theme = useLocalStorage<AppTheme>(THEME_STORAGE_KEY, initialHostThemeSetting ?? DEFAULT_THEME)
 const prefersDark = usePreferredDark()
 const resolvedTheme = computed<'dark' | 'light'>(() => {
   if (theme.value === 'auto') return prefersDark.value ? 'dark' : 'light'
@@ -80,9 +82,14 @@ function applyTheme(value: 'dark' | 'light', setting: AppTheme): void {
 
 if (IS_BROWSER && 'addEventListener' in globalThis) {
   globalThis.addEventListener('message', (event: MessageEvent) => {
-    const data = event.data as { type?: unknown; themeMode?: unknown; resolvedTheme?: unknown } | null
+    const data = event.data as {
+      type?: unknown
+      themeMode?: unknown
+      resolvedTheme?: unknown
+    } | null
     if (!data || data.type !== HOST_THEME_MESSAGE_TYPE) return
-    const nextTheme = normalizeThemeSetting(data.themeMode) ?? normalizeResolvedTheme(data.resolvedTheme)
+    const nextTheme =
+      normalizeThemeSetting(data.themeMode) ?? normalizeResolvedTheme(data.resolvedTheme)
     if (!nextTheme) return
     writeHostThemeSetting(nextTheme)
     theme.value = nextTheme

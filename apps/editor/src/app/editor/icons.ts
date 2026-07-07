@@ -17,9 +17,9 @@ import IconStar from '~icons/lucide/star'
 import IconTriangle from '~icons/lucide/triangle'
 import IconType from '~icons/lucide/type'
 
-import type { Tool } from '@/app/editor/session'
+import type { BuiltinTool } from '@/app/editor/session'
 
-export const toolIcons: Record<Tool, Component> = {
+export const toolIcons: Record<BuiltinTool, Component> = {
   SELECT: IconMousePointer,
   FRAME: IconFrame,
   SECTION: IconSection,

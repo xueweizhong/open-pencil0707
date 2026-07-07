@@ -51,7 +51,14 @@ export function createDocumentSourceActions({
   getRenderer
 }: DocumentSourceOptions) {
   function buildFigFile() {
-    return exportFigFile(editor.graph, undefined, getRenderer() ?? undefined, state.currentPageId)
+    const renderer = getRenderer()
+    return exportFigFile(
+      editor.graph,
+      renderer?.ck,
+      renderer ?? undefined,
+      state.currentPageId,
+      true
+    )
   }
 
   const { saveFigFile, saveFigFileAs, writeFile } = createSaveActions({
@@ -74,7 +81,7 @@ export function createDocumentSourceActions({
     state,
     getSavedVersion,
     hasWritableSource: () => !!getFileHandle() || !!getFilePath(),
-    saveCurrentDocument: async () => writeFile(await buildFigFile())
+    saveCurrentDocument: async (version) => writeFile(await buildFigFile(), version)
   })
 
   function setDocumentSource(

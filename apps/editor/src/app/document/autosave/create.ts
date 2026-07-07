@@ -8,7 +8,7 @@ type AutosaveOptions = {
   state: AutosaveState
   getSavedVersion: () => number
   hasWritableSource: () => boolean
-  saveCurrentDocument: () => Promise<void>
+  saveCurrentDocument: (version: number) => Promise<void>
 }
 
 export function createAutosave({
@@ -17,17 +17,34 @@ export function createAutosave({
   hasWritableSource,
   saveCurrentDocument
 }: AutosaveOptions) {
+  let saving = false
+
+  async function saveDirtyVersion(version: number): Promise<void> {
+    if (saving) return
+    if (version === getSavedVersion()) return
+    if (!state.autosaveEnabled) return
+    if (!hasWritableSource()) return
+
+    saving = true
+    try {
+      await saveCurrentDocument(version)
+    } catch (e) {
+      console.warn('Autosave failed:', e)
+      return
+    } finally {
+      saving = false
+    }
+
+    const nextVersion = state.sceneVersion
+    if (nextVersion !== getSavedVersion()) {
+      await saveDirtyVersion(nextVersion)
+    }
+  }
+
   const stop = watchDebounced(
     () => state.sceneVersion,
     async (version) => {
-      if (version === getSavedVersion()) return
-      if (!state.autosaveEnabled) return
-      if (!hasWritableSource()) return
-      try {
-        await saveCurrentDocument()
-      } catch (e) {
-        console.warn('Autosave failed:', e)
-      }
+      await saveDirtyVersion(version)
     },
     { debounce: 3000 }
   )

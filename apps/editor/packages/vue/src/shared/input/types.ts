@@ -1,4 +1,4 @@
-import type { Tool } from '@open-pencil/core/editor'
+import type { BuiltinTool } from '@open-pencil/core/editor'
 import type { NodeType, VectorNetwork } from '@open-pencil/scene-graph'
 import type { Rect, Vector } from '@open-pencil/scene-graph/primitives'
 
@@ -19,6 +19,8 @@ export interface DragMove {
   startY: number
   currentX: number
   currentY: number
+  previewDx?: number
+  previewDy?: number
   startScreenX: number
   startScreenY: number
   dragStarted: boolean
@@ -131,7 +133,7 @@ export type DragState =
   | DragEditHandle
   | DragBendHandle
 
-export const TOOL_TO_NODE: Partial<Record<Tool, NodeType>> = {
+export const TOOL_TO_NODE: Partial<Record<BuiltinTool, NodeType>> = {
   FRAME: 'FRAME',
   SECTION: 'SECTION',
   RECTANGLE: 'RECTANGLE',

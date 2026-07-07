@@ -22,6 +22,7 @@ import { handleNodeEditMove } from '#vue/shared/input/node-edit'
 import { setupPanZoom } from '#vue/shared/input/pan-zoom'
 import { applyResize, commitResizePreview } from '#vue/shared/input/resize'
 import { updateHoverCursor } from '#vue/shared/input/select'
+import { updateSmartSpacingOverlay } from '#vue/shared/input/smart-spacing'
 import { useSpaceHeld } from '#vue/shared/input/space-key'
 import type { DragState } from '#vue/shared/input/types'
 
@@ -42,6 +43,8 @@ export function useCanvasInput(
 ) {
   const drag = ref<DragState | null>(null)
   const cursorOverride = ref<string | null>(null)
+  const lastCanvasPoint = ref<{ cx: number; cy: number } | null>(null)
+  const pointerInsideCanvas = ref(false)
   const autoLayoutPaddingEdit = ref<{
     nodeId: string
     side: 'top' | 'right' | 'bottom' | 'left'
@@ -154,6 +157,7 @@ export function useCanvasInput(
     }
     if (!editor.state.editingTextId) canvasRef.value?.focus()
     editor.setHoveredNode(null)
+    editor.setSmartSpacingOverlay(null)
     const { sx, sy, cx, cy } = getCoords(e)
 
     const selectedIdsBeforeMouseDown = new Set(editor.state.selectedIds)
@@ -180,20 +184,23 @@ export function useCanvasInput(
       onCursorMove(cx, cy)
     }
 
+    const coords = getCoords(e)
+    lastCanvasPoint.value = { cx: coords.cx, cy: coords.cy }
+    pointerInsideCanvas.value = true
+
     if (!drag.value) {
-      const { cx, cy } = getCoords(e)
-      updatePenHover(cx, cy, editor)
+      updatePenHover(coords.cx, coords.cy, editor)
     }
 
     if (!drag.value) {
-      const { cx, cy } = getCoords(e)
-      updateNodeEditHover(editor, cx, cy)
+      updateNodeEditHover(editor, coords.cx, coords.cy)
     }
 
     if (!drag.value && editor.state.activeTool === 'SELECT') {
-      const { cx, cy } = getCoords(e)
-      cursorOverride.value = updateHoverCursor(cx, cy, editor, hitFns)
-      editor.setAutoLayoutHover(resolveAutoLayoutHover(cx, cy, editor))
+      cursorOverride.value = updateHoverCursor(coords.cx, coords.cy, editor, hitFns)
+      editor.setAutoLayoutHover(resolveAutoLayoutHover(coords.cx, coords.cy, editor))
+      if (e.altKey) updateSmartSpacingOverlay(editor)
+      else editor.setSmartSpacingOverlay(null)
     }
 
     if (!drag.value) return
@@ -287,9 +294,24 @@ export function useCanvasInput(
   useEventListener(canvasRef, 'mousemove', onMouseMove)
   useEventListener(canvasRef, 'mouseup', onMouseUp)
   useEventListener(canvasRef, 'mouseleave', () => {
+    pointerInsideCanvas.value = false
+    lastCanvasPoint.value = null
     if (!drag.value) {
       editor.setHoveredNode(null)
+      editor.setSmartSpacingOverlay(null)
     }
+  })
+  useEventListener(window, 'keydown', (event: KeyboardEvent) => {
+    if (event.code !== 'AltLeft' && event.code !== 'AltRight') return
+    const point = lastCanvasPoint.value
+    if (!pointerInsideCanvas.value || !point || drag.value || editor.state.activeTool !== 'SELECT')
+      return
+    cursorOverride.value = updateHoverCursor(point.cx, point.cy, editor, hitFns)
+    updateSmartSpacingOverlay(editor)
+  })
+  useEventListener(window, 'keyup', (event: KeyboardEvent) => {
+    if (event.code !== 'AltLeft' && event.code !== 'AltRight') return
+    editor.setSmartSpacingOverlay(null)
   })
   useEventListener(window, 'mouseup', () => {
     if (drag.value) onMouseUp()

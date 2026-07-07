@@ -50,6 +50,10 @@ export function createKeyboardActions({
         store.textEditor?.selectAll()
         store.requestRender()
       })
+      return
+    }
+    if (node?.type === 'VECTOR') {
+      store.enterNodeEditMode(node.id)
     }
   }
 

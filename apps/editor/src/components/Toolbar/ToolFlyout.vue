@@ -22,6 +22,7 @@ import {
 
 import type { Tool } from '@open-pencil/vue'
 import type { EditorToolDef } from '@open-pencil/core/editor'
+import type { Component } from 'vue'
 import type { ToolbarUi, ToolIconMap, ToolLabels } from '@/components/Toolbar/types'
 
 const {
@@ -37,7 +38,7 @@ const {
   activeTool: Tool
   toolIcons: ToolIconMap
   toolLabels: ToolLabels
-  toolShortcuts: Record<Tool, string>
+  toolShortcuts: Partial<Record<Tool, string>>
   ui?: ToolbarUi
   mobile?: boolean
 }>()
@@ -59,6 +60,10 @@ function isActiveTool(key: Tool) {
 function activeKeyForTool() {
   return tool.flyout?.includes(activeTool) ? activeTool : tool.key
 }
+
+function iconFor(key: Tool): Component {
+  return toolIcons[key] ?? toolIcons.SELECT
+}
 </script>
 
 <template>
@@ -66,7 +71,7 @@ function activeKeyForTool() {
     <slot :label="`${toolLabels[activeKeyForTool()]} (${tool.shortcut})`">
       <ToolButton
         :data-test-id="toolbarToolTestId(activeKeyForTool(), mobile)"
-        :icon="toolIcons[activeKeyForTool()]"
+        :icon="iconFor(activeKeyForTool())"
         :active="isActiveTool(activeKeyForTool())"
         :mobile="mobile"
         @click="emit('select', activeKeyForTool())"
@@ -104,7 +109,7 @@ function activeKeyForTool() {
               :class="menu().item({ class: subActive ? 'bg-accent text-white' : undefined })"
               @select="actions.select"
             >
-              <component :is="toolIcons[sub]" class="size-3.5" />
+              <component :is="iconFor(sub)" class="size-3.5" />
               <span class="flex-1">{{ toolLabels[sub] }}</span>
               <AppShortcutText v-if="!mobile && toolShortcuts[sub]">
                 {{ toolShortcuts[sub] }}

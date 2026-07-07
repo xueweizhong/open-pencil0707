@@ -2,8 +2,8 @@ import { useFileDialog } from '@vueuse/core'
 
 import { setOpenPencilOpenFileHandler } from '@/app/browser-bridge'
 import { hasDesktopHostBridge, requestDesktopHost } from '@/app/desktop-host/bridge'
-import { getActiveStore, openFileInNewTab } from '@/app/tabs'
 import type { EditorStore } from '@/app/editor/session'
+import { getActiveStore, openFileInNewTab } from '@/app/tabs'
 import { isTauri } from '@/app/tauri/env'
 import { IS_BROWSER } from '@/constants'
 
@@ -28,7 +28,8 @@ if (IS_BROWSER && 'window' in globalThis) {
   })
 
   window.addEventListener('message', (event: MessageEvent) => {
-    if (event.data?.type !== 'gaotuya:open-design-file' || typeof event.data.path !== 'string') return
+    if (event.data?.type !== 'gaotuya:open-design-file' || typeof event.data.path !== 'string')
+      return
     void openFileFromPath(event.data.path)
   })
 
@@ -39,14 +40,14 @@ if (IS_BROWSER && 'window' in globalThis) {
     ) {
       return
     }
-    void createBlankDesignFileAtPath(getActiveStore(), event.data.path).then(
-      () => {
+    void (async () => {
+      try {
+        await createBlankDesignFileAtPath(getActiveStore(), event.data.path)
         event.source?.postMessage(
           { type: 'gaotuya:blank-design-file-created', path: event.data.path },
           { targetOrigin: event.origin }
         )
-      },
-      (error: unknown) => {
+      } catch (error) {
         event.source?.postMessage(
           {
             type: 'gaotuya:blank-design-file-created',
@@ -56,7 +57,7 @@ if (IS_BROWSER && 'window' in globalThis) {
           { targetOrigin: event.origin }
         )
       }
-    )
+    })()
   })
 }
 

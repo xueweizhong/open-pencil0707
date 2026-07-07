@@ -28,10 +28,8 @@ export const dialogMessageDefaults = {
   closeTab: params('Close {name}'),
   showUI: params('Show UI ({shortcut})'),
   fontSettings: 'Font settings',
-  fontSettingsDesktopDescription:
-    'Access system fonts, online providers, fallback packs, and cached downloads.',
-  fontSettingsBrowserDescription:
-    'Allow browser access to local fonts and manage online font providers.',
+  fontSettingsDesktopDescription: 'Access system fonts and manage the local font cache.',
+  fontSettingsBrowserDescription: 'Allow browser access to local fonts.',
   localFonts: 'Local fonts',
   onlineFonts: 'Online fonts',
   downloadedCache: 'Downloaded cache',

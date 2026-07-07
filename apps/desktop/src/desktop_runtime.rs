@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::io::Read;
 use std::{
     collections::HashMap,
     fs,
@@ -417,10 +418,61 @@ fn read_open_pencil_design_file(root: &Path, relative_path: &str) -> Option<Desi
         updated_at: metadata_modified_at(&stat),
         board_count: 0,
         asset_count: 0,
-        preview_relative_path: None,
+        preview_relative_path: ensure_design_project_preview(root, relative_path),
         document_relative_path: relative_path.to_string(),
         absolute_path: path.to_string_lossy().into_owned(),
     })
+}
+
+fn ensure_design_project_preview(root: &Path, relative_path: &str) -> Option<String> {
+    if !relative_path.to_ascii_lowercase().ends_with(".fig") {
+        return None;
+    }
+
+    let path = resolve_inside_directory(root, relative_path).ok()?;
+    let file = fs::File::open(path).ok()?;
+    let mut archive = zip::ZipArchive::new(file).ok()?;
+    let mut thumbnail = archive.by_name("thumbnail.png").ok()?;
+
+    let mut bytes = Vec::new();
+    thumbnail
+        .by_ref()
+        .take(5 * 1024 * 1024)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.is_empty() {
+        return None;
+    }
+
+    let preview_relative_path =
+        format!(".gaotuya-previews/{}.png", relative_path.replace('/', "__"));
+    let preview_path = resolve_inside_directory(root, &preview_relative_path).ok()?;
+    if !is_meaningful_png_preview(&bytes) {
+        let _ = fs::remove_file(preview_path);
+        return None;
+    }
+    if let Some(parent) = preview_path.parent() {
+        fs::create_dir_all(parent).ok()?;
+    }
+    fs::write(preview_path, bytes).ok()?;
+    Some(preview_relative_path)
+}
+
+fn is_meaningful_png_preview(bytes: &[u8]) -> bool {
+    let Some((width, height)) = png_dimensions(bytes) else {
+        return false;
+    };
+    width > 1 && height > 1
+}
+
+fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+    const PNG_SIGNATURE: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
+    if bytes.len() < 24 || &bytes[0..8] != PNG_SIGNATURE {
+        return None;
+    }
+    let width = u32::from_be_bytes(bytes[16..20].try_into().ok()?);
+    let height = u32::from_be_bytes(bytes[20..24].try_into().ok()?);
+    Some((width, height))
 }
 
 fn is_supported_open_pencil_file(relative_path: &str) -> bool {
@@ -538,5 +590,76 @@ mod tests {
         assert!(is_supported_open_pencil_file("nested/demo.pen"));
         assert!(!is_supported_open_pencil_file("nested/document.json"));
         assert!(!is_supported_open_pencil_file("nested/preview.png"));
+    }
+
+    #[test]
+    fn extracts_fig_thumbnail_to_project_preview_cache() {
+        let temp = tempfile::tempdir().unwrap();
+        let fig_path = temp.path().join("未命名设计.fig");
+        let thumbnail = png_fixture_header(400, 225);
+        write_fig_fixture(&fig_path, &thumbnail);
+
+        let preview_path = ensure_design_project_preview(temp.path(), "未命名设计.fig").unwrap();
+
+        assert_eq!(preview_path, ".gaotuya-previews/未命名设计.fig.png");
+        assert_eq!(
+            fs::read(temp.path().join(".gaotuya-previews/未命名设计.fig.png")).unwrap(),
+            thumbnail
+        );
+    }
+
+    #[test]
+    fn ignores_one_pixel_fig_thumbnail_placeholder() {
+        let temp = tempfile::tempdir().unwrap();
+        let fig_path = temp.path().join("empty.fig");
+        write_fig_fixture(&fig_path, &png_fixture_header(1, 1));
+        let stale_preview = temp.path().join(".gaotuya-previews/empty.fig.png");
+        fs::create_dir_all(stale_preview.parent().unwrap()).unwrap();
+        fs::write(&stale_preview, b"stale").unwrap();
+
+        assert_eq!(ensure_design_project_preview(temp.path(), "empty.fig"), None);
+        assert!(!stale_preview.exists());
+    }
+
+    #[test]
+    fn leaves_preview_empty_when_fig_has_no_thumbnail() {
+        let temp = tempfile::tempdir().unwrap();
+        let fig_path = temp.path().join("empty.fig");
+        write_zip_fixture(&fig_path, &[("canvas.fig", b"canvas".as_slice())]);
+
+        assert_eq!(
+            ensure_design_project_preview(temp.path(), "empty.fig"),
+            None
+        );
+    }
+
+    fn write_fig_fixture(path: &Path, thumbnail: &[u8]) {
+        write_zip_fixture(
+            path,
+            &[
+                ("canvas.fig", b"canvas".as_slice()),
+                ("thumbnail.png", thumbnail),
+            ],
+        );
+    }
+
+    fn png_fixture_header(width: u32, height: u32) -> Vec<u8> {
+        let mut bytes = Vec::from(b"\x89PNG\r\n\x1a\n".as_slice());
+        bytes.extend_from_slice(&13u32.to_be_bytes());
+        bytes.extend_from_slice(b"IHDR");
+        bytes.extend_from_slice(&width.to_be_bytes());
+        bytes.extend_from_slice(&height.to_be_bytes());
+        bytes
+    }
+
+    fn write_zip_fixture(path: &Path, files: &[(&str, &[u8])]) {
+        let file = fs::File::create(path).unwrap();
+        let mut zip = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default();
+        for (name, bytes) in files {
+            zip.start_file(*name, options).unwrap();
+            std::io::Write::write_all(&mut zip, bytes).unwrap();
+        }
+        zip.finish().unwrap();
     }
 }

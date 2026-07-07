@@ -16,7 +16,7 @@ import {
   useViewportKind
 } from '@open-pencil/vue'
 
-import type { Tool } from '@open-pencil/vue'
+import type { BuiltinTool, Tool } from '@open-pencil/core/editor'
 import type { ToolbarActionItem } from '@/components/Toolbar/types'
 
 const store = useEditorStore()
@@ -25,7 +25,7 @@ const { getCommand } = useEditorCommands()
 const { showActionToast } = useActionToast()
 const { menu, tools: toolTexts } = useI18n()
 
-const toolLabels = computed<Record<Tool, string>>(() => ({
+const toolLabels = computed<Record<BuiltinTool, string>>(() => ({
   SELECT: toolTexts.value.move,
   FRAME: toolTexts.value.frame,
   SECTION: toolTexts.value.section,
@@ -39,7 +39,7 @@ const toolLabels = computed<Record<Tool, string>>(() => ({
   HAND: toolTexts.value.hand
 }))
 
-const toolShortcuts: Record<Tool, string> = {
+const toolShortcuts: Record<BuiltinTool, string> = {
   SELECT: 'V',
   FRAME: 'F',
   SECTION: 'S',

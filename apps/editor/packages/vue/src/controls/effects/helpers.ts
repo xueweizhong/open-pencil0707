@@ -4,25 +4,29 @@ import type { Editor } from '@open-pencil/core/editor'
 import type { Effect, SceneNode } from '@open-pencil/scene-graph'
 import type { Color } from '@open-pencil/scene-graph/primitives'
 
-import { useI18n } from '#vue/i18n/useI18n.js'
+import type { panelMessageDefaults } from '#vue/i18n/messages/panels'
 
 type EffectType = Effect['type']
+type PanelMessages = typeof panelMessageDefaults
 
-const { panels } = useI18n()
+export const EFFECT_TYPES: EffectType[] = [
+  'DROP_SHADOW',
+  'INNER_SHADOW',
+  'LAYER_BLUR',
+  'BACKGROUND_BLUR',
+  'FOREGROUND_BLUR'
+]
 
-const EFFECT_LABELS: Record<string, string> = {
-  DROP_SHADOW: panels.value.dropShadow,
-  INNER_SHADOW: panels.value.innerShadow,
-  LAYER_BLUR: panels.value.layerBlur,
-  BACKGROUND_BLUR: panels.value.backgroundBlur,
-  FOREGROUND_BLUR: panels.value.foregroundBlur
+export function createEffectOptions(panels: PanelMessages) {
+  const labels: Record<EffectType, string> = {
+    DROP_SHADOW: panels.dropShadow,
+    INNER_SHADOW: panels.innerShadow,
+    LAYER_BLUR: panels.layerBlur,
+    BACKGROUND_BLUR: panels.backgroundBlur,
+    FOREGROUND_BLUR: panels.foregroundBlur
+  }
+  return EFFECT_TYPES.map((type) => ({ value: type, label: labels[type] }))
 }
-
-export const EFFECT_TYPES = Object.keys(EFFECT_LABELS) as EffectType[]
-export const EFFECT_OPTIONS = EFFECT_TYPES.map((t) => ({
-  value: t,
-  label: EFFECT_LABELS[t]
-}))
 
 export function isShadow(type: string) {
   return type === 'DROP_SHADOW' || type === 'INNER_SHADOW'

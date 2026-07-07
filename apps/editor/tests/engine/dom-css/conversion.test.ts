@@ -240,7 +240,6 @@ describe('@open-pencil/dom-css conversion', () => {
     expect(title?.fills[0]?.type).toBe('SOLID')
     expect(description?.type).toBe('TEXT')
     expect(description?.fontSize).toBe(14)
-
     const roundTrip = sceneGraphToDesignDocument(graph)
     const html = serializeHTML(roundTrip)
     expect(html).toContain('OpenPencil')
@@ -299,7 +298,6 @@ describe('@open-pencil/dom-css conversion', () => {
     })
     const page = graph.getPages()[0]
     const panel = page ? graph.getChildren(page.id)[0] : undefined
-
     expect(panel?.type).toBe('FRAME')
     if (panel?.type !== 'FRAME') return
     expect(panel.minWidth).toBe(240)
@@ -529,7 +527,6 @@ describe('@open-pencil/dom-css conversion', () => {
     const graph = designDocumentToSceneGraph(document)
     const page = graph.getPages()[0]
     const [nav, input] = page ? graph.getChildren(page.id) : []
-
     expect(nav?.type).toBe('FRAME')
     expect(input?.type).toBe('FRAME')
     if (nav?.type !== 'FRAME' || input?.type !== 'FRAME') return
@@ -593,7 +590,6 @@ describe('@open-pencil/dom-css conversion', () => {
     expect(card.inlineStyle?.display).toBe('flex')
     expect(card.inlineStyle?.['flex-direction']).toBe('column')
     expect(card.attrs['data-open-pencil-node-id']).toBeTruthy()
-
     const title = card.children[0]
     expect(title?.type).toBe('element')
     if (title?.type !== 'element') return

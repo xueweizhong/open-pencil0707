@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, type Component } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch, type Component } from 'vue'
 import {
   AUTO_LAYOUT_PADDING_EDITOR_OFFSET_X,
   AUTO_LAYOUT_PADDING_EDITOR_OFFSET_Y
 } from '@open-pencil/core/constants'
+import type { Vector } from '@open-pencil/scene-graph/primitives'
 import {
   ContextMenuPortal,
   ContextMenuRoot,
@@ -31,7 +32,9 @@ import IconLucidePanelLeft from '~icons/lucide/panel-left'
 import IconLucidePanelRight from '~icons/lucide/panel-right'
 import IconLucidePanelTop from '~icons/lucide/panel-top'
 import CanvasMenu from './canvas/CanvasMenu.vue'
+import GaotuyaLogoCanvasPopover from './canvas/GaotuyaLogoCanvasPopover.vue'
 import ScrubInput from './inputs/ScrubInput.vue'
+import { readLogoData } from '@/app/gaotuya-tools/metadata'
 
 const store = useEditorStore()
 const collab = useCollabInjected()
@@ -54,6 +57,7 @@ const { hitTestSectionTitle, hitTestComponentLabel, hitTestFrameTitle } = useCan
   }
 )
 const {
+  drag: canvasInputDrag,
   cursorOverride,
   autoLayoutPaddingEdit,
   updateAutoLayoutPaddingEdit,
@@ -92,12 +96,132 @@ const paddingEditorAnchor = computed(() => {
   return { x: abs.x + node.width - node.paddingRight / 2, y: abs.y + node.height / 2 }
 })
 const paddingEditorReference = useCanvasVirtualReference(canvasRef, store, paddingEditorAnchor)
+const selectedLogoId = computed(() => {
+  if (store.state.selectedIds.size !== 1) return null
+  const id = [...store.state.selectedIds][0]
+  const node = store.graph.getNode(id)
+  if (!node || !readLogoData(node)) return null
+  return id
+})
+const logoPanelPosition = ref<Vector | null>(null)
+const logoPanelRef = ref<HTMLElement | null>(null)
+let logoPanelDrag:
+  | {
+      pointerId: number
+      startX: number
+      startY: number
+      panelX: number
+      panelY: number
+    }
+  | null = null
 const paddingEditorIcon = computed(() => {
   const edit = autoLayoutPaddingEdit.value
   return edit ? paddingSideIcons[edit.side] : IconLucidePanelTop
 })
 
 const cursor = computed(() => toolCursor(store.state.activeTool, cursorOverride.value))
+
+function clampLogoPanelPosition(x: number, y: number) {
+  const area = canvasRef.value?.parentElement
+  if (!area) return { x, y }
+  const panel = logoPanelRef.value
+  const maxX = Math.max(8, area.clientWidth - (panel?.offsetWidth ?? 320) - 8)
+  const maxY = Math.max(8, area.clientHeight - (panel?.offsetHeight ?? 240) - 8)
+  return {
+    x: Math.min(Math.max(8, x), maxX),
+    y: Math.min(Math.max(8, y), maxY)
+  }
+}
+
+function placeLogoPanelForSelection() {
+  const id = selectedLogoId.value
+  const canvas = canvasRef.value
+  const area = canvas?.parentElement
+  if (!id || !canvas || !area) {
+    logoPanelPosition.value = null
+    return
+  }
+  const node = store.graph.getNode(id)
+  if (!node) {
+    logoPanelPosition.value = null
+    return
+  }
+  const abs = store.graph.getAbsolutePosition(id)
+  const canvasRect = canvas.getBoundingClientRect()
+  const areaRect = area.getBoundingClientRect()
+  const screenX = canvasRect.left - areaRect.left + (abs.x + node.width / 2) * store.state.zoom + store.state.panX
+  const screenY = canvasRect.top - areaRect.top + (abs.y + node.height) * store.state.zoom + store.state.panY + 10
+  const position = clampLogoPanelPosition(screenX - 160, screenY)
+  logoPanelPosition.value = position
+}
+
+watch(
+  selectedLogoId,
+  async (id, previousId) => {
+    if (!id || id !== previousId) {
+      logoPanelDrag = null
+    }
+    if (!id || autoLayoutPaddingEdit.value || canvasInputDrag.value) {
+      logoPanelPosition.value = null
+      return
+    }
+    await nextTick()
+    placeLogoPanelForSelection()
+  },
+  { immediate: true }
+)
+
+watch(autoLayoutPaddingEdit, (edit) => {
+  if (edit) logoPanelPosition.value = null
+  else if (selectedLogoId.value && !logoPanelPosition.value) void nextTick(placeLogoPanelForSelection)
+})
+
+watch(canvasInputDrag, async (drag, previousDrag) => {
+  if (drag) {
+    logoPanelPosition.value = null
+    return
+  }
+  if (!previousDrag || !selectedLogoId.value || autoLayoutPaddingEdit.value) return
+  await nextTick()
+  placeLogoPanelForSelection()
+})
+
+function startLogoPanelDrag(event: PointerEvent) {
+  const position = logoPanelPosition.value
+  if (!position) return
+  event.preventDefault()
+  event.stopPropagation()
+  logoPanelDrag = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    panelX: position.x,
+    panelY: position.y
+  }
+  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+}
+
+function dragLogoPanel(event: PointerEvent) {
+  if (!logoPanelDrag || event.pointerId !== logoPanelDrag.pointerId) return
+  event.preventDefault()
+  event.stopPropagation()
+  logoPanelPosition.value = clampLogoPanelPosition(
+    logoPanelDrag.panelX + event.clientX - logoPanelDrag.startX,
+    logoPanelDrag.panelY + event.clientY - logoPanelDrag.startY
+  )
+}
+
+function endLogoPanelDrag(event: PointerEvent) {
+  if (!logoPanelDrag || event.pointerId !== logoPanelDrag.pointerId) return
+  event.preventDefault()
+  event.stopPropagation()
+  ;(event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId)
+  logoPanelDrag = null
+}
+
+onBeforeUnmount(() => {
+  logoPanelDrag = null
+})
 </script>
 
 <template>
@@ -167,6 +291,27 @@ const cursor = computed(() => toolCursor(store.state.activeTool, cursorOverride.
             </PopoverContent>
           </PopoverPortal>
         </PopoverRoot>
+        <div
+          v-if="selectedLogoId && logoPanelPosition && !autoLayoutPaddingEdit && !canvasInputDrag"
+          ref="logoPanelRef"
+          class="absolute z-50"
+          data-test-id="gaotuya-logo-canvas-popover"
+          :style="{ left: `${logoPanelPosition.x}px`, top: `${logoPanelPosition.y}px` }"
+          @pointerdown.stop
+          @click.stop
+        >
+          <div
+            class="cursor-grab rounded-t-md border border-b-0 border-border bg-panel px-2 py-1 text-[10px] font-medium text-muted active:cursor-grabbing"
+            data-test-id="gaotuya-logo-canvas-popover-drag-handle"
+            @pointerdown="startLogoPanelDrag"
+            @pointermove="dragLogoPanel"
+            @pointerup="endLogoPanelDrag"
+            @pointercancel="endLogoPanelDrag"
+          >
+            Logo 库
+          </div>
+          <GaotuyaLogoCanvasPopover class="rounded-t-none" />
+        </div>
         <Transition leave-active-class="transition-opacity duration-300" leave-to-class="opacity-0">
           <div
             v-if="store.state.loading"

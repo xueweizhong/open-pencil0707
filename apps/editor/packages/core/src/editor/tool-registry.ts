@@ -1,4 +1,4 @@
-import type { Tool } from './types'
+import type { BuiltinTool, Tool } from './types'
 
 export interface EditorToolDef {
   key: Tool
@@ -21,7 +21,7 @@ export const EDITOR_TOOLS: EditorToolDef[] = [
   { key: 'HAND', label: 'Hand', shortcut: 'H' }
 ]
 
-export const TOOL_SHORTCUTS: Partial<Record<string, Tool>> = {
+export const TOOL_SHORTCUTS: Partial<Record<string, BuiltinTool>> = {
   KeyV: 'SELECT',
   KeyF: 'FRAME',
   KeyS: 'SECTION',

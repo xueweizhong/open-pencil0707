@@ -7,4 +7,9 @@ export interface RemoteResourceDescriptor {
   updatedAt?: string;
   size?: number;
   hash?: string;
+  displayName?: string;
+  family?: string;
+  familyDisplayName?: string;
+  weight?: number;
+  style?: string;
 }

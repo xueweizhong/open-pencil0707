@@ -3,14 +3,10 @@ import { watch } from 'vue'
 import { templateRef } from '@vueuse/core'
 
 import {
-  MenubarCheckboxItem,
   MenubarContent,
-  MenubarItem,
-  MenubarItemIndicator,
   MenubarMenu,
   MenubarPortal,
   MenubarRoot,
-  MenubarSeparator,
   MenubarSub,
   MenubarSubContent,
   MenubarSubTrigger,
@@ -19,27 +15,14 @@ import {
 
 import IconChevronRight from '~icons/lucide/chevron-right'
 
-import { vTestId, useI18n } from '@open-pencil/vue'
-import AppShortcutText from '@/components/ui/AppShortcutText.vue'
+import { useI18n } from '@open-pencil/vue'
 import { useMenuUI } from '@/components/ui/menu'
-import { IS_TAURI } from '@/constants'
 import { useAppMenu } from '@/app/shell/menu/app-menu'
 import { useDocumentNameRename } from '@/app/shell/menu/document-name'
 import { navigateHostHome } from '@/app/shell/host-profile'
 import { appMenuShortcutLabel } from '@/app/shell/menu/shortcut'
-import {
-  hasMenuSubItems,
-  isMenuCheckbox,
-  isMenuSeparator,
-  menuChecked,
-  menuDisabled,
-  menuLabel,
-  menuShortcut,
-  menuSubItems,
-  runMenuAction,
-  updateMenuChecked
-} from '@/app/shell/menu/entry'
 import { useEditorStore } from '@/app/editor/active-store'
+import AppMenuEntries from '@/components/Shell/AppMenuEntries.vue'
 
 const store = useEditorStore()
 
@@ -71,22 +54,55 @@ const subMenuCls = useMenuUI({ content: 'min-w-44' })
           <icon-lucide-house class="size-3.5" />
         </button>
       </Tip>
-      <input
-        v-if="editingName"
-        ref="nameInput"
-        data-test-id="app-document-name-input"
-        class="min-w-0 flex-1 rounded border border-accent bg-input px-1 py-0.5 text-xs text-surface outline-none"
-        :value="store.state.documentName"
-        @blur="commitRename($event)"
-        @keydown="rename.onKeydown"
-      />
-      <span
-        v-else
-        data-test-id="app-document-name"
-        class="min-w-0 flex-1 cursor-default truncate rounded px-1 py-0.5 text-xs text-surface hover:bg-hover"
-        @dblclick="startRename"
-        >{{ store.state.documentName }}</span
-      >
+      <div class="flex min-w-0 flex-1 items-center">
+        <input
+          v-if="editingName"
+          ref="nameInput"
+          data-test-id="app-document-name-input"
+          class="min-w-0 flex-1 rounded border border-accent bg-input px-1 py-0.5 text-xs text-surface outline-none"
+          :value="store.state.documentName"
+          @blur="commitRename($event)"
+          @keydown="rename.onKeydown"
+        />
+        <span
+          v-else
+          data-test-id="app-document-name"
+          class="min-w-0 cursor-default truncate rounded-l px-1.5 py-1 text-xs font-medium text-surface hover:bg-hover"
+          @dblclick="startRename"
+          >{{ store.state.documentName }}</span
+        >
+        <MenubarRoot v-if="!editingName">
+          <MenubarMenu>
+            <Tip label="文件菜单">
+              <MenubarTrigger
+                data-test-id="app-document-menu-trigger"
+                class="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-r text-muted transition-colors select-none hover:bg-hover hover:text-surface data-[state=open]:bg-hover data-[state=open]:text-surface"
+                aria-label="文件菜单"
+              >
+                <icon-lucide-chevron-down class="size-3.5" />
+              </MenubarTrigger>
+            </Tip>
+
+            <MenubarPortal>
+              <MenubarContent :side-offset="6" align="start" :class="mainMenuCls.content">
+                <template v-for="menu in topMenus" :key="menu.label">
+                  <MenubarSub>
+                    <MenubarSubTrigger :class="menuCls.item">
+                      <span class="flex-1 whitespace-nowrap">{{ menu.label }}</span>
+                      <IconChevronRight class="size-3 text-muted" />
+                    </MenubarSubTrigger>
+                    <MenubarPortal>
+                      <MenubarSubContent :side-offset="4" :class="subMenuCls.content">
+                        <AppMenuEntries :items="menu.items" />
+                      </MenubarSubContent>
+                    </MenubarPortal>
+                  </MenubarSub>
+                </template>
+              </MenubarContent>
+            </MenubarPortal>
+          </MenubarMenu>
+        </MenubarRoot>
+      </div>
       <Tip :label="`${t.toggleUI} (${appMenuShortcutLabel('toggle-ui')})`">
         <button
           data-test-id="app-toggle-ui"
@@ -96,83 +112,6 @@ const subMenuCls = useMenuUI({ content: 'min-w-44' })
           <icon-lucide-sidebar class="size-3.5" />
         </button>
       </Tip>
-    </div>
-    <div v-if="!IS_TAURI" class="flex items-center px-1 pb-1">
-      <MenubarRoot class="scrollbar-none flex items-center gap-0.5 overflow-x-auto">
-        <MenubarMenu v-for="menu in topMenus" :key="menu.label">
-          <MenubarTrigger
-            v-test-id="`menubar-${menu.label.toLowerCase()}`"
-            class="flex cursor-pointer items-center rounded px-2 py-1 text-xs whitespace-nowrap text-muted transition-colors select-none hover:bg-hover hover:text-surface data-[state=open]:bg-hover data-[state=open]:text-surface"
-          >
-            {{ menu.label }}
-          </MenubarTrigger>
-
-          <MenubarPortal>
-            <MenubarContent :side-offset="4" align="start" :class="mainMenuCls.content">
-              <template v-for="(item, i) in menu.items" :key="i">
-                <MenubarSeparator v-if="isMenuSeparator(item)" :class="menuCls.separator" />
-                <MenubarSub v-else-if="hasMenuSubItems(item)">
-                  <MenubarSubTrigger :class="menuCls.item">
-                    <span class="flex-1 whitespace-nowrap">{{ menuLabel(item) }}</span>
-                    <IconChevronRight class="size-3 text-muted" />
-                  </MenubarSubTrigger>
-                  <MenubarPortal>
-                    <MenubarSubContent :side-offset="4" :class="subMenuCls.content">
-                      <template v-for="(sub, j) in menuSubItems(item)" :key="j">
-                        <MenubarSeparator v-if="isMenuSeparator(sub)" :class="menuCls.separator" />
-                        <MenubarCheckboxItem
-                          v-else-if="isMenuCheckbox(sub)"
-                          :model-value="menuChecked(sub)"
-                          :class="menuCls.item"
-                          @update:model-value="updateMenuChecked(sub, $event as boolean)"
-                        >
-                          <span class="flex-1 whitespace-nowrap">{{ menuLabel(sub) }}</span>
-                          <MenubarItemIndicator class="text-surface">
-                            <icon-lucide-check class="size-3.5" />
-                          </MenubarItemIndicator>
-                        </MenubarCheckboxItem>
-                        <MenubarItem
-                          v-else
-                          :class="menuCls.item"
-                          :disabled="menuDisabled(sub)"
-                          @select="runMenuAction(sub)"
-                        >
-                          <span class="flex-1 whitespace-nowrap">{{ menuLabel(sub) }}</span>
-                          <AppShortcutText v-if="menuShortcut(sub)">{{
-                            menuShortcut(sub)
-                          }}</AppShortcutText>
-                        </MenubarItem>
-                      </template>
-                    </MenubarSubContent>
-                  </MenubarPortal>
-                </MenubarSub>
-                <MenubarCheckboxItem
-                  v-else-if="isMenuCheckbox(item)"
-                  :model-value="menuChecked(item)"
-                  :class="menuCls.item"
-                  @update:model-value="updateMenuChecked(item, $event as boolean)"
-                >
-                  <span class="flex-1 whitespace-nowrap">{{ menuLabel(item) }}</span>
-                  <MenubarItemIndicator class="text-surface">
-                    <icon-lucide-check class="size-3.5" />
-                  </MenubarItemIndicator>
-                </MenubarCheckboxItem>
-                <MenubarItem
-                  v-else
-                  :class="menuCls.item"
-                  :disabled="menuDisabled(item)"
-                  @select="runMenuAction(item)"
-                >
-                  <span class="flex-1 whitespace-nowrap">{{ menuLabel(item) }}</span>
-                  <AppShortcutText v-if="menuShortcut(item)">{{
-                    menuShortcut(item)
-                  }}</AppShortcutText>
-                </MenubarItem>
-              </template>
-            </MenubarContent>
-          </MenubarPortal>
-        </MenubarMenu>
-      </MenubarRoot>
     </div>
   </div>
 </template>

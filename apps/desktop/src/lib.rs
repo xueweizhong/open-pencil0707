@@ -25,7 +25,7 @@ use fonts::{list_system_fonts, load_system_font};
 use http::proxy_http_request;
 use menu::{install_app_menu, set_active_app_menu};
 use menu_events::handle_menu_event;
-use plugin_scanner::{list_plugins, reveal_plugin_directory};
+use plugin_scanner::{list_plugins, plugin_asset_response, reveal_plugin_directory};
 use remote_resources::{
     download_remote_library_file, download_remote_template_package,
     read_remote_library_download_statuses, read_remote_library_file, read_remote_resource_center,
@@ -41,6 +41,9 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .register_uri_scheme_protocol("gaotuya-plugin", |ctx, request| {
+            plugin_asset_response(ctx.app_handle(), request)
+        })
         .manage(WindowAppearanceState::default())
         .invoke_handler(tauri::generate_handler![
             pick_directory,

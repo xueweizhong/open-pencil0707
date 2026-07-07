@@ -1,4 +1,6 @@
 <script setup lang="ts" generic="T extends string | number">
+import { computed, unref } from 'vue'
+import type { MaybeRef } from 'vue'
 import {
   SelectContent,
   SelectItem,
@@ -21,7 +23,7 @@ interface AppSelectUi extends SelectUi {
 
 interface AppSelectProps<TValue extends string | number> {
   label?: string
-  options: { value: TValue; label: string }[]
+  options: MaybeRef<{ value: TValue; label: string }[]>
   placeholder?: string
   ui?: AppSelectUi
 }
@@ -31,6 +33,7 @@ defineOptions({ inheritAttrs: false })
 const { options, label, placeholder, ui } = defineProps<AppSelectProps<T>>()
 
 const modelValue = defineModel<T>({ required: true })
+const selectOptions = computed(() => unref(options))
 
 const select = useSelectUI({
   trigger: ui?.trigger ?? 'min-w-0 flex-1 rounded px-1.5 py-1 text-xs',
@@ -51,7 +54,7 @@ const indicator = ui?.indicator ?? 'absolute left-1.5 inline-flex items-center j
       <SelectContent position="popper" :side-offset="2" :class="select.content">
         <SelectViewport :class="viewport">
           <SelectItem
-            v-for="opt in options"
+            v-for="opt in selectOptions"
             :key="String(opt.value)"
             :value="opt.value"
             :class="select.item"

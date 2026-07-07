@@ -3,6 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { canvasThemes, type CanvasBackgroundMode } from "@/lib/canvas-theme";
+import { isHostAppActive } from "@/lib/host-app-context";
 import { useThemeStore } from "@/stores/use-theme-store";
 import type { ViewportTransform } from "../types";
 
@@ -52,7 +53,9 @@ export function InfiniteCanvas({ containerRef, viewport, backgroundMode = "lines
             const gridSize = 48 * next.k;
             const dotSize = next.k < 0.12 ? 0.8 : 1.15;
             gridRef.current.style.backgroundImage =
-                backgroundMode === "dots" ? `radial-gradient(circle, ${theme.canvas.dot} ${dotSize}px, transparent ${dotSize + 0.2}px)` : `linear-gradient(${theme.canvas.line} 1px, transparent 1px), linear-gradient(90deg, ${theme.canvas.line} 1px, transparent 1px)`;
+                backgroundMode === "dots"
+                    ? `radial-gradient(circle, ${theme.canvas.dot} ${dotSize}px, transparent ${dotSize + 0.2}px)`
+                    : `linear-gradient(${theme.canvas.line} 1px, transparent 1px), linear-gradient(90deg, ${theme.canvas.line} 1px, transparent 1px)`;
             gridRef.current.style.backgroundSize = `${gridSize}px ${gridSize}px`;
             gridRef.current.style.backgroundPosition = `${next.x % gridSize}px ${next.y % gridSize}px`;
         }
@@ -79,6 +82,7 @@ export function InfiniteCanvas({ containerRef, viewport, backgroundMode = "lines
 
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
+            if (!isHostAppActive()) return;
             if (event.code !== "Space") return;
             if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
             setIsSpacePressed(true);

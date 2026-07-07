@@ -29,25 +29,26 @@ if (typeof navigator !== 'undefined') {
 
 export type FontProviderSettings = Record<WebFontProviderId, boolean>
 
-export const onlineFontsEnabled = useLocalStorage('op-online-fonts-enabled', true)
+const LOCAL_ONLY_FONT_PROVIDER_SETTINGS = Object.fromEntries(
+  WEB_FONT_PROVIDER_IDS.map((provider) => [provider, false])
+) as FontProviderSettings
+
+export const onlineFontsEnabled = useLocalStorage('op-online-fonts-enabled', false)
 export const fontProviderSettings = useLocalStorage<FontProviderSettings>(
   'op-font-providers',
-  DEFAULT_WEB_FONT_PROVIDER_SETTINGS
+  LOCAL_ONLY_FONT_PROVIDER_SETTINGS
 )
+
+onlineFontsEnabled.value = false
+fontProviderSettings.value = {
+  ...DEFAULT_WEB_FONT_PROVIDER_SETTINGS,
+  ...LOCAL_ONLY_FONT_PROVIDER_SETTINGS
+}
 
 watch(
   [onlineFontsEnabled, fontProviderSettings],
   () => {
-    fontManager.setOnlineFontProviders(
-      onlineFontsEnabled.value
-        ? Object.fromEntries(
-            WEB_FONT_PROVIDER_IDS.map((provider) => [
-              provider,
-              fontProviderSettings.value[provider]
-            ])
-          )
-        : {}
-    )
+    fontManager.setOnlineFontProviders({})
   },
   { deep: true, immediate: true }
 )
@@ -56,7 +57,12 @@ let tauriFontCacheConfigured = false
 let webFontUnavailableToastShown = false
 
 function showWebFontUnavailableToast(): void {
-  if (webFontUnavailableToastShown || isTauri() || !onlineFontsEnabled.value) return
+  if (
+    webFontUnavailableToastShown ||
+    isTauri() ||
+    !onlineFontsEnabled.value
+  )
+    return
   if (!WEB_FONT_PROVIDER_IDS.some((provider) => fontProviderSettings.value[provider])) return
   webFontUnavailableToastShown = true
   toast.warning(dialogMessages.get().webFontProvidersRequireDesktopApp)
@@ -74,22 +80,23 @@ configureTauriFontCache()
 
 interface TauriFontFamily {
   family: string
+  displayName?: string
   styles: string[]
 }
 
-let tauriFontsCache: TauriFontFamily[] | null = null
 let tauriFontsPromise: Promise<TauriFontFamily[]> | null = null
 
 async function getTauriFonts(): Promise<TauriFontFamily[]> {
-  if (tauriFontsCache) return tauriFontsCache
   if (!tauriFontsPromise) {
     tauriFontsPromise = import('@tauri-apps/api/core')
       .then(({ invoke }) => invoke<TauriFontFamily[]>('list_system_fonts'))
       .then((fonts) => {
-        tauriFontsCache = fonts
         return fonts
       })
       .catch(() => [])
+      .finally(() => {
+        tauriFontsPromise = null
+      })
   }
   return tauriFontsPromise
 }
@@ -98,9 +105,7 @@ export function preloadFonts(): void {
   configureTauriFontCache()
   if (isTauri()) {
     void getTauriFonts().then(registerFontFaces)
-    return
   }
-  if (onlineFontsEnabled.value) fontManager.preloadWebFontFamilies()
 }
 
 export function localFontAccessState(): LocalFontAccessState {
@@ -146,8 +151,14 @@ export async function listFamilies(): Promise<FontFamilyOption[]> {
     ])
     const byFamily = new Map(webFonts.map((font) => [font.family, font]))
     for (const font of systemFonts)
-      byFamily.set(font.family, { family: font.family, source: 'local' })
-    return [...byFamily.values()].sort((a, b) => a.family.localeCompare(b.family))
+      byFamily.set(font.family, {
+        family: font.family,
+        displayName: font.displayName,
+        source: 'local'
+      })
+    return [...byFamily.values()].sort((a, b) =>
+      (a.displayName || a.family).localeCompare(b.displayName || b.family, 'zh-Hans-CN')
+    )
   }
   showWebFontUnavailableToast()
   return fontManager.listFamilyOptions()

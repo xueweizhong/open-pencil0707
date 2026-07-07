@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Brush, Camera, Copy, Eraser, FileText, Grid2x2, Lock, LockOpen, Maximize2, Scissors, Sparkles, Upload, ZoomIn } from "lucide-react";
+import { Brush, Camera, Copy, Download, Eraser, FileText, FolderPlus, Grid2x2, Info, Lock, LockOpen, Maximize2, MessageSquare, Scissors, Sparkles, Trash2, Upload, ZoomIn } from "lucide-react";
 
 import type { CanvasNodeData } from "../types";
 
@@ -27,6 +27,7 @@ export type ImageToolDefinition = {
     id: ImageNodeActionToolId;
     defaultVisible: boolean;
     panelLabel: string;
+    panelIcon: ReactNode;
     label: string | ((node: CanvasNodeData) => string);
     title: string | ((node: CanvasNodeData) => string);
     icon: (node: CanvasNodeData) => ReactNode;
@@ -34,20 +35,37 @@ export type ImageToolDefinition = {
     run: (node: CanvasNodeData, handlers: ImageToolHandlers) => void;
 };
 
+export type ImageQuickToolDefinition = {
+    id: ImageQuickToolId;
+    title: string;
+    label: string;
+    icon: ReactNode;
+    danger?: boolean;
+};
+
 export type ImageQuickToolsConfig = {
     ids: ImageQuickToolId[];
     showLabels: boolean;
 };
 
-export const IMAGE_QUICK_TOOLS_STORAGE_KEY = "canvas-image-quick-tools-v6";
+export const IMAGE_QUICK_TOOLS_STORAGE_KEY = "canvas-image-quick-tools-v7";
 
-const defaultBaseToolIds: ImageQuickToolId[] = ["info", "delete", "saveAsset", "download", "edit"];
+export const baseImageQuickToolDefinitions: ImageQuickToolDefinition[] = [
+    { id: "info", title: "查看节点信息", label: "信息", icon: <Info className="size-4" /> },
+    { id: "delete", title: "移除节点", label: "删除", icon: <Trash2 className="size-4" />, danger: true },
+    { id: "saveAsset", title: "加入我的素材", label: "存素材", icon: <FolderPlus className="size-4" /> },
+    { id: "download", title: "下载图片", label: "下载", icon: <Download className="size-4" /> },
+    { id: "edit", title: "编辑", label: "编辑", icon: <MessageSquare className="size-4" /> },
+];
+
+const defaultBaseToolIds: ImageQuickToolId[] = baseImageQuickToolDefinitions.map((tool) => tool.id);
 
 export const imageToolDefinitions: ImageToolDefinition[] = [
     {
         id: "copyPrompt",
         defaultVisible: true,
         panelLabel: "复制提示词",
+        panelIcon: <Copy className="size-4" />,
         label: "复制提示词",
         title: "复制生成该图片的提示词",
         icon: () => <Copy className="size-4" />,
@@ -57,6 +75,7 @@ export const imageToolDefinitions: ImageToolDefinition[] = [
         id: "reversePrompt",
         defaultVisible: true,
         panelLabel: "反推提示词",
+        panelIcon: <FileText className="size-4" />,
         label: "反推提示词",
         title: "创建反推提示词的文本和配置节点",
         icon: () => <FileText className="size-4" />,
@@ -66,6 +85,7 @@ export const imageToolDefinitions: ImageToolDefinition[] = [
         id: "replace",
         defaultVisible: true,
         panelLabel: "替换图片",
+        panelIcon: <Upload className="size-4" />,
         label: "替换图片",
         title: "替换图片",
         icon: () => <Upload className="size-4" />,
@@ -75,6 +95,7 @@ export const imageToolDefinitions: ImageToolDefinition[] = [
         id: "resize",
         defaultVisible: false,
         panelLabel: "锁比例",
+        panelIcon: <Lock className="size-4" />,
         label: (node) => (node.metadata?.freeResize ? "自由比例" : "锁比例"),
         title: (node) => (node.metadata?.freeResize ? "切换为等比缩放" : "切换为自由比例"),
         icon: (node) => (node.metadata?.freeResize ? <LockOpen className="size-4" /> : <Lock className="size-4" />),
@@ -85,6 +106,7 @@ export const imageToolDefinitions: ImageToolDefinition[] = [
         id: "maskEdit",
         defaultVisible: true,
         panelLabel: "局部编辑",
+        panelIcon: <Brush className="size-4" />,
         label: "局部编辑",
         title: "添加蒙版遮罩后局部修改",
         icon: () => <Brush className="size-4" />,
@@ -94,6 +116,7 @@ export const imageToolDefinitions: ImageToolDefinition[] = [
         id: "removeBackground",
         defaultVisible: true,
         panelLabel: "移除背景",
+        panelIcon: <Eraser className="size-4" />,
         label: "移除背景",
         title: "用本地 BeRefNet 模型移除背景",
         icon: () => <Eraser className="size-4" />,
@@ -103,6 +126,7 @@ export const imageToolDefinitions: ImageToolDefinition[] = [
         id: "crop",
         defaultVisible: true,
         panelLabel: "裁剪",
+        panelIcon: <Scissors className="size-4" />,
         label: "裁剪",
         title: "裁剪并生成新节点",
         icon: () => <Scissors className="size-4" />,
@@ -112,6 +136,7 @@ export const imageToolDefinitions: ImageToolDefinition[] = [
         id: "split",
         defaultVisible: true,
         panelLabel: "切图",
+        panelIcon: <Grid2x2 className="size-4" />,
         label: "切图",
         title: "按行列切分图片",
         icon: () => <Grid2x2 className="size-4" />,
@@ -121,6 +146,7 @@ export const imageToolDefinitions: ImageToolDefinition[] = [
         id: "upscale",
         defaultVisible: true,
         panelLabel: "放大",
+        panelIcon: <ZoomIn className="size-4" />,
         label: "放大",
         title: "放大图片分辨率",
         icon: () => <ZoomIn className="size-4" />,
@@ -130,6 +156,7 @@ export const imageToolDefinitions: ImageToolDefinition[] = [
         id: "superResolve",
         defaultVisible: false,
         panelLabel: "超分",
+        panelIcon: <Sparkles className="size-4" />,
         label: "超分",
         title: "AI 超分",
         icon: () => <Sparkles className="size-4" />,
@@ -139,6 +166,7 @@ export const imageToolDefinitions: ImageToolDefinition[] = [
         id: "angle",
         defaultVisible: false,
         panelLabel: "多角度",
+        panelIcon: <Camera className="size-4" />,
         label: "多角度",
         title: "生成角度",
         icon: () => <Camera className="size-4" />,
@@ -148,6 +176,7 @@ export const imageToolDefinitions: ImageToolDefinition[] = [
         id: "view",
         defaultVisible: true,
         panelLabel: "查看大图",
+        panelIcon: <Maximize2 className="size-4" />,
         label: "查看大图",
         title: "查看图片详情",
         icon: () => <Maximize2 className="size-4" />,
@@ -156,6 +185,16 @@ export const imageToolDefinitions: ImageToolDefinition[] = [
 ];
 
 export const defaultImageQuickToolIds: ImageQuickToolId[] = [...defaultBaseToolIds, ...imageToolDefinitions.filter((tool) => tool.defaultVisible).map((tool) => tool.id)];
+
+export const imageQuickToolDefinitions: ImageQuickToolDefinition[] = [
+    ...baseImageQuickToolDefinitions,
+    ...imageToolDefinitions.map((tool) => ({
+        id: tool.id,
+        title: typeof tool.title === "string" ? tool.title : tool.panelLabel,
+        label: tool.panelLabel,
+        icon: tool.panelIcon,
+    })),
+];
 
 export function buildImageToolbarTools(node: CanvasNodeData, handlers: ImageToolHandlers) {
     return imageToolDefinitions.map((tool) => ({

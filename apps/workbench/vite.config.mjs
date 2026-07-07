@@ -115,6 +115,9 @@ function gaotuyaEmbeddedResourceRuntime() {
       server.middlewares.use('/__gaotuya/list-plugins', route(async (_req, res) => {
         sendJson(res, await listPlugins());
       }));
+      server.middlewares.use('/__gaotuya/plugins', route(async (req, res) => {
+        await sendPluginAsset(req, res);
+      }));
       server.middlewares.use('/__gaotuya/reveal-plugin-directory', route(async (_req, res) => {
         await revealPath('plugins');
         sendJson(res, { ok: true });
@@ -153,6 +156,37 @@ function sendJson(res, payload) {
 function sendBuffer(res, buffer) {
   res.setHeader('Content-Type', 'application/octet-stream');
   res.end(buffer);
+}
+
+async function sendPluginAsset(req, res) {
+  const pathname = new URL(req.url || '/', 'http://127.0.0.1').pathname;
+  const parts = pathname.split('/').filter(Boolean);
+  const pluginId = parts[0];
+  const relativePath = parts.slice(1).join('/');
+  if (!pluginId || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pluginId)) {
+    throw new Error('插件 id 非法。');
+  }
+  if (!relativePath || !isSafeRelativePath(relativePath)) {
+    throw new Error('插件资源路径非法。');
+  }
+  const pluginsRoot = await getConfiguredDirectory('plugins');
+  const pluginRoot = resolveInsideDirectory(pluginsRoot, pluginId);
+  const absolutePath = resolveInsideDirectory(pluginRoot, relativePath);
+  const buffer = await fs.readFile(absolutePath);
+  res.setHeader('Content-Type', contentTypeForPath(relativePath));
+  res.end(buffer);
+}
+
+function contentTypeForPath(pathname) {
+  if (pathname.endsWith('.html')) return 'text/html; charset=utf-8';
+  if (pathname.endsWith('.js')) return 'text/javascript; charset=utf-8';
+  if (pathname.endsWith('.css')) return 'text/css; charset=utf-8';
+  if (pathname.endsWith('.json')) return 'application/json; charset=utf-8';
+  if (pathname.endsWith('.svg')) return 'image/svg+xml; charset=utf-8';
+  if (pathname.endsWith('.png')) return 'image/png';
+  if (pathname.endsWith('.jpg') || pathname.endsWith('.jpeg')) return 'image/jpeg';
+  if (pathname.endsWith('.webp')) return 'image/webp';
+  return 'application/octet-stream';
 }
 
 function getDirectoryStorePath() {
@@ -397,10 +431,18 @@ function normalizeRemoteLibraryFiles(manifest) {
       size: typeof file.size === 'number' ? file.size : undefined,
       hash: typeof file.hash === 'string' ? file.hash : undefined,
       family: typeof file.family === 'string' ? file.family : undefined,
+      familyDisplayName: readFontFamilyDisplayName(file),
       weight: typeof file.weight === 'number' ? file.weight : undefined,
       style: typeof file.style === 'string' ? file.style : undefined,
     }))
     .filter((file) => file.relativePath && file.displayName);
+}
+
+function readFontFamilyDisplayName(file) {
+  for (const key of ['familyDisplayName', 'displayFamilyName', 'localizedFamilyName', 'familyNameZh', 'displayNameZh']) {
+    if (typeof file[key] === 'string' && file[key].trim()) return file[key].trim();
+  }
+  return undefined;
 }
 
 function assertRemoteLibraryKind(kind) {

@@ -6,12 +6,14 @@ import { editorCommandMetadata } from '@open-pencil/vue'
 import type { EditorCommandId } from '@open-pencil/vue'
 
 import { TOOL_SHORTCUTS } from '@/app/editor/session'
+import { isHostAppActive } from '@/app/shell/host-activity'
 import { isEditing } from '@/app/shell/keyboard/focus'
 import { bindSpaceHandTool } from '@/app/shell/keyboard/space-tool'
 import type {
   KeyboardShortcutOptions,
   KeyboardShortcutRunOptions
 } from '@/app/shell/keyboard/types'
+import { saveAsWithToast, saveWithToast } from '@/app/shell/menu/save-feedback'
 import { appMenuTinykeysShortcut } from '@/app/shell/menu/shortcut'
 
 type ShortcutAction = (options: KeyboardShortcutRunOptions) => void
@@ -38,6 +40,7 @@ function commandShortcuts(...commands: EditorCommandId[]): ShortcutDefinition[] 
 
 function shouldIgnoreShortcut(event: KeyboardEvent, options: KeyboardShortcutOptions) {
   return (
+    !isHostAppActive() ||
     isEditing(event) ||
     options.inputFocused.value ||
     !!options.store.state.editingTextId ||
@@ -90,7 +93,7 @@ export function registerKeyboardShortcuts(options: KeyboardShortcutOptions) {
     {
       id: 'save-as',
       keys: appMenuTinykeysShortcut('save-as') ?? '$mod+Shift+KeyS',
-      run: ({ store }) => void store.saveFigFileAs()
+      run: ({ store }) => void saveAsWithToast(store)
     },
     ...commandShortcuts('selection.ungroup', 'edit.redo'),
     {
@@ -116,7 +119,7 @@ export function registerKeyboardShortcuts(options: KeyboardShortcutOptions) {
     {
       id: 'save',
       keys: appMenuTinykeysShortcut('save') ?? '$mod+KeyS',
-      run: ({ store }) => void store.saveFigFile()
+      run: ({ store }) => void saveWithToast(store)
     },
     {
       id: 'open-file',

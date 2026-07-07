@@ -61,14 +61,14 @@ function loadPreviewFont(family: string, source: string) {
     empty-fonts-hint="Use the desktop app or Chrome/Edge to access system fonts."
     @select="emit('select', $event)"
   >
-    <template #trigger>
+    <template #trigger="{ displayName }">
       <button data-test-id="font-picker-trigger" :class="selectCls.trigger">
-        <span class="truncate">{{ modelValue }}</span>
+        <span class="truncate">{{ displayName }}</span>
         <icon-lucide-chevron-down class="size-3 shrink-0 text-muted" />
       </button>
     </template>
 
-    <template #item="{ family, selected, source }">
+    <template #item="{ family, displayName, selected, source }">
       <div
         data-test-id="font-picker-item"
         class="flex min-w-0 flex-1 items-center gap-2"
@@ -76,9 +76,7 @@ function loadPreviewFont(family: string, source: string) {
       >
         <icon-lucide-check v-if="selected" class="size-3 shrink-0 text-accent" />
         <span v-else class="size-3 shrink-0" />
-        <span class="truncate" :style="{ fontFamily: `'${family}', sans-serif` }">{{
-          family
-        }}</span>
+        <span class="truncate" :style="{ fontFamily: `'${family}', sans-serif` }">{{ displayName }}</span>
         <span
           class="font-sans ml-auto shrink-0 rounded bg-input px-1.5 py-0.5 text-[9px] uppercase text-muted"
         >

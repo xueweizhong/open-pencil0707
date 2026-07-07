@@ -31,6 +31,7 @@ export type RemoteResourceCenterData = {
     updatedAt: string;
     size?: number;
     family?: string;
+    familyDisplayName?: string;
     weight?: number;
     style?: string;
   }>;
@@ -45,6 +46,8 @@ export interface RemoteLibraryDownloadResult {
   relativePath: string;
   localRelativePath: string;
   bytes: number;
+  installed?: boolean;
+  installMessage?: string;
 }
 
 export interface RemoteTemplateDownloadResult {
@@ -73,6 +76,14 @@ export type PluginScanResult = {
     window: { width: number; height: number; resizable: boolean };
   }>;
   errors: Array<{ folderName: string; message: string }>;
+};
+
+export type LocalLogoAsset = {
+  relativePath: string;
+  displayName: string;
+  size?: number;
+  updatedAt?: string;
+  hash?: string;
 };
 
 export type RemoveBackgroundDesktopRequest = {
@@ -113,7 +124,10 @@ export type DesktopRuntime = {
   removeFile?: (key: AppDirectoryKey, relativePath: string) => Promise<void>;
   listDesignProjects?: () => Promise<DesignProjectSummary[]>;
   listPlugins?: () => Promise<PluginScanResult>;
+  readPluginFile?: (pluginId: string, relativePath: string) => Promise<ArrayBuffer>;
   revealPluginDirectory?: () => Promise<void>;
+  listLocalLogoAssets?: () => Promise<LocalLogoAsset[]>;
+  readLocalLogoAsset?: (relativePath: string) => Promise<ArrayBuffer>;
   revealPath?: (key: AppStorageRootKey | AppDirectoryKey, relativePath?: string) => Promise<void>;
   readCanvasAgentConfig?: () => Promise<CanvasAgentConfig | undefined>;
   trackUsageEvent?: (kind: string, detail?: Record<string, unknown>) => Promise<{ ok: true }>;
@@ -243,8 +257,19 @@ function createTauriDesktopRuntime(): DesktopRuntime | undefined {
     },
     listDesignProjects: () => invokeCommand('list_design_projects'),
     listPlugins: () => invokeCommand('list_plugins'),
+    readPluginFile: async (pluginId, relativePath) => {
+      const bytes = await runtime.readFile?.('plugins', `${pluginId}/${relativePath}`);
+      if (!bytes) throw new Error('插件文件不存在。');
+      return bytes;
+    },
     revealPluginDirectory: async () => {
       await invokeCommand('reveal_plugin_directory');
+    },
+    listLocalLogoAssets: async () => readLocalLogoAssets(runtime),
+    readLocalLogoAsset: async (relativePath) => {
+      const bytes = await runtime.readFile?.('logos', getDownloadedLogoRelativePath(relativePath));
+      if (!bytes) throw new Error('Logo 文件不存在。');
+      return bytes;
     },
     revealPath: async (key, relativePath = '') => {
       await invokeCommand('reveal_path', { key, relativePath });
@@ -352,8 +377,16 @@ const browserEmbeddedRuntime: DesktopRuntime = {
   },
   listDesignProjects: () => requestRuntimeJson('/__gaotuya/list-design-projects'),
   listPlugins: () => requestRuntimeJson('/__gaotuya/list-plugins'),
+  readPluginFile: (pluginId, relativePath) =>
+    requestRuntimeBytes('/__gaotuya/plugins/' + encodeURIComponent(pluginId) + '/' + relativePath, {}),
   revealPluginDirectory: async () => {
     await requestRuntimeJson('/__gaotuya/reveal-plugin-directory');
+  },
+  listLocalLogoAssets: async () => readLocalLogoAssets(browserEmbeddedRuntime),
+  readLocalLogoAsset: async (relativePath) => {
+    const bytes = await browserEmbeddedRuntime.readFile?.('logos', getDownloadedLogoRelativePath(relativePath));
+    if (!bytes) throw new Error('Logo 文件不存在。');
+    return bytes;
   },
   revealPath: async (key, relativePath = '') => {
     await requestRuntimeJson('/__gaotuya/reveal-path', { key, relativePath });
@@ -373,16 +406,62 @@ const browserEmbeddedRuntime: DesktopRuntime = {
     requestRuntimeJson('/__gaotuya/download-remote-library-file', { kind, relativePath, family, weight, style, metadata, directories: readLocalDirectories() }),
 };
 
+async function readLocalLogoAssets(runtime: DesktopRuntime): Promise<LocalLogoAsset[]> {
+  const indexText = await runtime.readTextFile?.('logos', getDownloadedLogoRelativePath('.gaotuya-downloads.json'));
+  if (!indexText) return [];
+  const parsed = JSON.parse(indexText) as {
+    files?: Record<string, {
+      relativePath?: unknown;
+      displayName?: unknown;
+      size?: unknown;
+      updatedAt?: unknown;
+      hash?: unknown;
+    }>;
+  };
+  return Object.entries(parsed.files ?? {})
+    .map(([key, value]) => {
+      const relativePath = typeof value.relativePath === 'string' ? value.relativePath : key;
+      return {
+        relativePath,
+        displayName: typeof value.displayName === 'string' && value.displayName.trim() ? value.displayName : getFileNameFromPath(relativePath),
+        size: typeof value.size === 'number' ? value.size : undefined,
+        updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : undefined,
+        hash: typeof value.hash === 'string' ? value.hash : undefined,
+      };
+    })
+    .filter((asset) => isSafeRelativePath(asset.relativePath) && isImagePath(asset.relativePath))
+    .sort((left, right) => left.displayName.localeCompare(right.displayName, 'zh-Hans-CN'));
+}
+
+function getDownloadedLogoRelativePath(relativePath: string) {
+  if (!isSafeRelativePath(relativePath)) throw new Error('Logo 路径非法。');
+  return `online/logo/${relativePath}`;
+}
+
+function isSafeRelativePath(path: string) {
+  return path.split('/').every((segment) => segment && segment !== '.' && segment !== '..' && !segment.includes('\\'));
+}
+
+function isImagePath(path: string) {
+  const lower = path.toLowerCase();
+  return lower.endsWith('.svg') || lower.endsWith('.png') || lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.webp');
+}
+
+function getFileNameFromPath(path: string) {
+  return path.split('/').pop() || path;
+}
+
 export function getDesktopRuntime(win: Window | undefined = typeof window === 'undefined' ? undefined : window): DesktopRuntime | undefined {
   const injectedRuntime = (win as (Window & { gaotuyaDesktop?: DesktopRuntime }) | undefined)?.gaotuyaDesktop;
-  return injectedRuntime ?? createTauriDesktopRuntime() ?? browserEmbeddedRuntime;
+  return injectedRuntime ?? createTauriDesktopRuntime() ?? (import.meta.env.DEV ? browserEmbeddedRuntime : undefined);
 }
 
 export function installBrowserEmbeddedRuntime(win: Window | undefined = typeof window === 'undefined' ? undefined : window) {
   if (!win) return;
   const targetWindow = win as Window & { gaotuyaDesktop?: DesktopRuntime };
   if (!targetWindow.gaotuyaDesktop) {
-    targetWindow.gaotuyaDesktop = createTauriDesktopRuntime() ?? browserEmbeddedRuntime;
+    const runtime = createTauriDesktopRuntime() ?? (import.meta.env.DEV ? browserEmbeddedRuntime : undefined);
+    if (runtime) targetWindow.gaotuyaDesktop = runtime;
   }
 }
 

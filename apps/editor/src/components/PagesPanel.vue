@@ -13,7 +13,7 @@ import type { SceneNode } from '@open-pencil/scene-graph'
 import { PageListRoot, useFlatReorderDrag, useI18n, useInlineRename } from '@open-pencil/vue'
 
 import Tip from '@/components/ui/Tip.vue'
-import { useMenuUI } from '@/components/ui/menu'
+import { menuItem, useMenuUI } from '@/components/ui/menu'
 
 type PageItem = Pick<SceneNode, 'id' | 'name' | 'childIds'>
 
@@ -27,6 +27,7 @@ const pageInput = templateRef<HTMLInputElement>('pageInput')
 const rename = useInlineRename((id, name) => pageActions.value?.rename(id, name))
 const { panels, pages: pageMessages } = useI18n()
 const menuCls = useMenuUI({ content: 'min-w-36 shadow-[0_8px_30px_rgb(0_0_0/0.4)]' })
+const pageMenuItemCls = menuItem({ justify: 'start' })
 
 const pageActions = ref<Pick<PageActions, 'rename'> | null>(null)
 const currentPages = ref<readonly PageItem[]>([])
@@ -152,7 +153,7 @@ function setupPageRowRef(
               <ContextMenuContent :class="menuCls.content" :side-offset="2" align="start">
                 <ContextMenuItem
                   data-test-id="pages-context-rename"
-                  :class="menuCls.item"
+                  :class="pageMenuItemCls"
                   @select="startRename(pg, actions.rename)"
                 >
                   <icon-lucide-pencil :class="menuCls.icon" />
@@ -160,7 +161,7 @@ function setupPageRowRef(
                 </ContextMenuItem>
                 <ContextMenuItem
                   data-test-id="pages-context-delete"
-                  :class="menuCls.item"
+                  :class="pageMenuItemCls"
                   :disabled="pages.length <= 1"
                   @select="actions.delete(pg.id)"
                 >

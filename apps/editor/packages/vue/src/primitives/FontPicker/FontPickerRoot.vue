@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick } from 'vue'
+import { computed, nextTick } from 'vue'
 import { templateRef, unrefElement } from '@vueuse/core'
 import {
   ComboboxAnchor,
@@ -46,12 +46,16 @@ function focusSearchInput() {
   })
 }
 
-const { searchTerm, open, filtered, loading, accessState, requestAccess, select } = useFontPicker({
+const { families, searchTerm, open, filtered, loading, accessState, requestAccess, select } = useFontPicker({
   modelValue,
   listFamilies,
   localFontAccess,
   onSelect: (family) => emit('select', family)
 })
+
+const selectedDisplayName = computed(
+  () => families.value.find((option) => option.family === modelValue.value)?.displayName || modelValue.value
+)
 </script>
 
 <template>
@@ -67,9 +71,9 @@ const { searchTerm, open, filtered, loading, accessState, requestAccess, select 
   >
     <ComboboxAnchor as-child>
       <ComboboxTrigger as-child>
-        <slot name="trigger" :value="modelValue" :open="open">
+        <slot name="trigger" :value="modelValue" :display-name="selectedDisplayName" :open="open">
           <button :class="ui?.trigger">
-            <span class="truncate">{{ modelValue }}</span>
+            <span class="truncate">{{ selectedDisplayName }}</span>
           </button>
         </slot>
       </ComboboxTrigger>
@@ -102,7 +106,7 @@ const { searchTerm, open, filtered, loading, accessState, requestAccess, select 
           <ComboboxVirtualizer
             v-slot="{ option }"
             :options="filtered"
-            :text-content="(option: FontFamilyOption) => option.family"
+            :text-content="(option: FontFamilyOption) => option.displayName || option.family"
             :estimate-size="36"
           >
             <ComboboxItem
@@ -113,13 +117,14 @@ const { searchTerm, open, filtered, loading, accessState, requestAccess, select 
               <slot
                 name="item"
                 :family="option.family"
+                :display-name="option.displayName || option.family"
                 :source="option.source"
                 :selected="option.family === modelValue"
               >
                 <ComboboxItemIndicator>
                   <slot name="indicator" :selected="option.family === modelValue" />
                 </ComboboxItemIndicator>
-                <span class="truncate">{{ option.family }}</span>
+                <span class="truncate">{{ option.displayName || option.family }}</span>
               </slot>
             </ComboboxItem>
           </ComboboxVirtualizer>

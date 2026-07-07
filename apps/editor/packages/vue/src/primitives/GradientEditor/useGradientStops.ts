@@ -4,18 +4,13 @@ import { colorToCSS, parseColor } from '@open-pencil/core/color'
 import type { Fill, GradientStop, GradientTransform } from '@open-pencil/scene-graph'
 import type { Color } from '@open-pencil/scene-graph/primitives'
 
+import { useI18n } from '#vue/i18n/useI18n'
+
 type GradientSubtype =
   | 'GRADIENT_LINEAR'
   | 'GRADIENT_RADIAL'
   | 'GRADIENT_ANGULAR'
   | 'GRADIENT_DIAMOND'
-
-const SUBTYPES: { value: GradientSubtype; label: string }[] = [
-  { value: 'GRADIENT_LINEAR', label: 'Linear' },
-  { value: 'GRADIENT_RADIAL', label: 'Radial' },
-  { value: 'GRADIENT_ANGULAR', label: 'Angular' },
-  { value: 'GRADIENT_DIAMOND', label: 'Diamond' }
-]
 
 const DEFAULT_TRANSFORMS: Record<GradientSubtype, GradientTransform> = {
   GRADIENT_LINEAR: { m00: 1, m01: 0, m02: 0, m10: 0, m11: 0, m12: 0.5 },
@@ -31,9 +26,16 @@ const DEFAULT_TRANSFORMS: Record<GradientSubtype, GradientTransform> = {
  * active-stop selection, stop dragging, and stop color/opacity editing.
  */
 export function useGradientStops(fill: Ref<Fill>, onUpdate: (fill: Fill) => void) {
+  const { panels } = useI18n()
   const activeStopIndex = ref(0)
   const stops = computed(() => fill.value.gradientStops ?? [])
   const subtype = computed(() => fill.value.type as GradientSubtype)
+  const subtypes = computed<{ value: GradientSubtype; label: string }[]>(() => [
+    { value: 'GRADIENT_LINEAR', label: panels.value.linearGradient },
+    { value: 'GRADIENT_RADIAL', label: panels.value.radialGradient },
+    { value: 'GRADIENT_ANGULAR', label: panels.value.angularGradient },
+    { value: 'GRADIENT_DIAMOND', label: panels.value.diamondGradient }
+  ])
 
   const activeColor = computed(() => {
     const s = stops.value
@@ -114,7 +116,7 @@ export function useGradientStops(fill: Ref<Fill>, onUpdate: (fill: Fill) => void
     activeStopIndex,
     stops,
     subtype,
-    subtypes: SUBTYPES,
+    subtypes,
     activeColor,
     barBackground,
     setSubtype,

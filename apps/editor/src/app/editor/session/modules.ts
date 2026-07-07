@@ -58,7 +58,7 @@ export function createEditorStoreModules(
 ) {
   const flash = createFlashActions(editor, state)
   const pen = createPenActions(editor, graph, state)
-  const vectorEdit = createVectorEditActions(editor, graph, state)
+  const vectorEdit = createVectorEditActions(editor, state)
   const documentIO = createDocumentIOActions(editor, state, viewportSize)
   const documentExport = createDocumentExportActions(editor, state, io, documentIO.downloadBlob)
   const mobileClipboard = createMobileClipboardActions(editor, state)

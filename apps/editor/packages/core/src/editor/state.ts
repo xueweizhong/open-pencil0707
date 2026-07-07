@@ -8,6 +8,7 @@ export function createDefaultEditorState(pageId: string): EditorState {
     selectedIds: new Set<string>(),
     marquee: null,
     snapGuides: [],
+    smartSpacingOverlay: null,
     rotationPreview: null,
     dropTargetId: null,
     layoutInsertIndicator: null,

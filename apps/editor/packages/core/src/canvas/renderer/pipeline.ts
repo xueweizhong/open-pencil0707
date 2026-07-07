@@ -60,6 +60,7 @@ export function renderFromEditorState(
       textEditor: textEditor as RenderOverlays['textEditor'],
       marquee: state.marquee,
       snapGuides: state.snapGuides,
+      smartSpacingOverlay: state.smartSpacingOverlay,
       rotationPreview: state.rotationPreview,
       dropTargetId: state.dropTargetId,
       layoutInsertIndicator: state.layoutInsertIndicator,
@@ -230,6 +231,7 @@ export function render(
     r.drawFlashes(canvas, graph)
     drawPageGuides(r, canvas, graph)
     r.drawSnapGuides(canvas, overlays.snapGuides)
+    r.drawSmartSpacingOverlay(canvas, overlays.smartSpacingOverlay)
     r.drawMarquee(canvas, overlays.marquee)
     r.drawLayoutInsertIndicator(canvas, overlays.layoutInsertIndicator)
     r.drawAutoLayoutHover(canvas, graph, overlays.autoLayoutHover)
