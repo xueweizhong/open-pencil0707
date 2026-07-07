@@ -1,0 +1,164 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Empty, Input, Modal, Pagination, Tag } from "antd";
+import { Search } from "lucide-react";
+
+import { cn } from "@/lib/utils";
+import { resolveAssetRuntimeUrls, useAssetStore, type Asset } from "@/stores/use-asset-store";
+
+export type InsertAssetPayload = { kind: "text"; content: string; title: string } | { kind: "image"; dataUrl: string; title: string; storageKey?: string } | { kind: "video"; url: string; title: string; storageKey?: string; width?: number; height?: number };
+
+type Props = {
+    open: boolean;
+    defaultTab?: string;
+    onInsert: (payload: InsertAssetPayload) => void;
+    onClose: () => void;
+};
+
+export function AssetPickerModal({ open, onInsert, onClose }: Props) {
+    return (
+        <Modal title="选择素材" open={open} onCancel={onClose} footer={null} width={860} destroyOnHidden styles={{ body: { padding: "0 24px 24px", minHeight: 480 } }}>
+            <MyAssetsTab onInsert={onInsert} />
+        </Modal>
+    );
+}
+
+const PAGE_SIZE = 8;
+
+const kindOptions = [
+    { label: "全部", value: "all" },
+    { label: "文本", value: "text" },
+    { label: "图片", value: "image" },
+    { label: "视频", value: "video" },
+];
+
+function PickerCard({ asset, onClick }: { asset: Asset; onClick: () => void }) {
+    const cover = useAssetPreviewUrl(asset);
+    const title = asset.title;
+    const kind = asset.kind;
+    return (
+        <button
+            type="button"
+            className="group relative cursor-pointer overflow-hidden rounded-lg border border-stone-200 bg-white text-left transition hover:border-stone-400 hover:shadow-md dark:border-stone-700 dark:bg-stone-900 dark:hover:border-stone-500"
+            onClick={onClick}
+        >
+            {cover ? (
+                <img src={cover} alt={title} className="aspect-[4/3] w-full object-cover" />
+            ) : (
+                <div className="flex aspect-[4/3] items-center justify-center bg-stone-100 p-3 text-center text-xs leading-5 text-stone-500 dark:bg-stone-800 dark:text-stone-400">{title}</div>
+            )}
+            <div className="p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                    <span className="line-clamp-1 text-xs font-medium text-stone-800 dark:text-stone-200">{title}</span>
+                    <Tag className="m-0 shrink-0 text-[10px]">{kind === "image" ? "图片" : kind === "video" ? "视频" : "文本"}</Tag>
+                </div>
+            </div>
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-stone-950/0 text-sm font-medium text-white opacity-0 transition group-hover:bg-stone-950/55 group-hover:opacity-100">插入</div>
+        </button>
+    );
+}
+
+function MyAssetsTab({ onInsert }: { onInsert: (payload: InsertAssetPayload) => void }) {
+    const assets = useAssetStore((state) => state.assets);
+    const [keyword, setKeyword] = useState("");
+    const [kindFilter, setKindFilter] = useState("all");
+    const [page, setPage] = useState(1);
+
+    const filtered = useMemo(() => {
+        const query = keyword.trim().toLowerCase();
+        return assets
+            .filter((a) => a.kind === "text" || a.kind === "image" || a.kind === "video")
+            .filter((a) => kindFilter === "all" || a.kind === kindFilter)
+            .filter((a) => !query || [a.title, ...(a.tags || [])].join(" ").toLowerCase().includes(query));
+    }, [assets, keyword, kindFilter]);
+
+    const visible = useMemo(() => filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [filtered, page]);
+
+    useEffect(() => {
+        const maxPage = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+        setPage((v) => Math.min(v, maxPage));
+    }, [filtered.length]);
+
+    const handleInsert = async (asset: Asset) => {
+        const resolved = await resolveAssetRuntimeUrls(asset);
+        if (resolved.kind === "text") {
+            onInsert({ kind: "text", content: resolved.data.content, title: resolved.title });
+        } else {
+            onInsert(resolved.kind === "video" ? { kind: "video", url: resolved.data.url, storageKey: resolved.data.storageKey, title: resolved.title, width: resolved.data.width, height: resolved.data.height } : { kind: "image", dataUrl: resolved.data.dataUrl, storageKey: resolved.data.storageKey, title: resolved.title });
+        }
+    };
+
+    return (
+        <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+                <Input
+                    className="w-56"
+                    size="small"
+                    prefix={<Search className="size-3.5 text-stone-400" />}
+                    placeholder="搜索素材"
+                    value={keyword}
+                    allowClear
+                    onChange={(e) => {
+                        setPage(1);
+                        setKeyword(e.target.value);
+                    }}
+                />
+                <div className="flex gap-1.5">
+                    {kindOptions.map((opt) => (
+                        <Tag.CheckableTag
+                            key={opt.value}
+                            checked={kindFilter === opt.value}
+                            className={cn("prompt-filter-tag", kindFilter === opt.value && "is-active")}
+                            onChange={() => {
+                                setPage(1);
+                                setKindFilter(opt.value);
+                            }}
+                        >
+                            {opt.label}
+                        </Tag.CheckableTag>
+                    ))}
+                </div>
+            </div>
+
+            {visible.length ? (
+                <div className="grid grid-cols-4 gap-3">
+                    {visible.map((asset) => (
+                        <PickerCard key={asset.id} asset={asset} onClick={() => void handleInsert(asset)} />
+                    ))}
+                </div>
+            ) : (
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有素材" className="py-12" />
+            )}
+
+            {filtered.length > PAGE_SIZE && (
+                <div className="flex justify-center">
+                    <Pagination size="small" current={page} pageSize={PAGE_SIZE} total={filtered.length} onChange={setPage} showSizeChanger={false} />
+                </div>
+            )}
+        </div>
+    );
+}
+
+function useAssetPreviewUrl(asset: Asset) {
+    const [url, setUrl] = useState("");
+
+    useEffect(() => {
+        let cancelled = false;
+        const immediateUrl = asset.coverUrl || (asset.kind === "image" ? asset.data.dataUrl : asset.kind === "video" ? asset.data.url : "");
+        setUrl(immediateUrl);
+        if (asset.kind === "text") return undefined;
+
+        void resolveAssetRuntimeUrls(asset).then((resolved) => {
+            if (cancelled) return;
+            const nextUrl = resolved.kind === "image" ? resolved.coverUrl || resolved.data.dataUrl : resolved.kind === "video" ? resolved.coverUrl || resolved.data.url : "";
+            setUrl(nextUrl);
+        });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [asset]);
+
+    return url;
+}

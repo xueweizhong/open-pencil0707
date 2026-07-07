@@ -1,0 +1,384 @@
+import { useEffect, useRef, useState } from "react";
+import { FilePlus2, FolderOpen, Grid2X2, List, ListChecks, Loader2, Plus, RefreshCw, Settings, Trash2 } from "lucide-react";
+import { readAppSettings } from "../settings/app-settings-storage";
+import { readBlobFileFromStoredDirectory } from "../settings/file-system-provider";
+import type { DesignProjectSummary, RecentDesignSummary } from "./workspace-types";
+
+type DesignProjectBusyAction = "new" | "open" | "refresh" | "delete";
+type DesignProjectsViewMode = "grid" | "list";
+
+type DesignProjectsPageProps = {
+  projects: readonly DesignProjectSummary[];
+  recentDesignHistory: readonly RecentDesignSummary[];
+  loading: boolean;
+  busyAction?: DesignProjectBusyAction;
+  searchValue: string;
+  onRefresh(): void;
+  onCreateBlank(): void;
+  onOpenProject(project: DesignProjectSummary): void;
+  onDeleteProjects(projects: readonly DesignProjectSummary[]): Promise<void> | void;
+  onOpenRecent(summary: RecentDesignSummary): void;
+  onOpenSettings(): void;
+};
+
+export function DesignProjectsPage({
+  projects,
+  recentDesignHistory,
+  loading,
+  busyAction,
+  searchValue,
+  onRefresh,
+  onCreateBlank,
+  onOpenProject,
+  onDeleteProjects,
+  onOpenRecent,
+  onOpenSettings,
+}: DesignProjectsPageProps) {
+  const [viewMode, setViewMode] = useState<DesignProjectsViewMode>("grid");
+  const [batchActionsOpen, setBatchActionsOpen] = useState(false);
+  const [selectedProjectIds, setSelectedProjectIds] = useState<Set<string>>(() => new Set());
+  const [deleteConfirmActive, setDeleteConfirmActive] = useState(false);
+  const settings = readAppSettings();
+  const hasDesignDirectory = Boolean(settings.directories.designFiles.displayPath || settings.storageRoot.displayPath);
+  const normalizedQuery = searchValue.trim().toLowerCase();
+  const filteredProjects = normalizedQuery
+    ? projects.filter((project) => `${project.name} ${project.folderName}`.toLowerCase().includes(normalizedQuery))
+    : projects;
+  const visibleRecents = recentDesignHistory.filter((entry) => !normalizedQuery || `${entry.name} ${entry.folderName ?? ""}`.toLowerCase().includes(normalizedQuery));
+  const selectedCount = selectedProjectIds.size;
+  const filteredProjectIds = filteredProjects.map(getProjectSelectionId);
+  const allFilteredSelected = filteredProjectIds.length > 0 && filteredProjectIds.every((id) => selectedProjectIds.has(id));
+
+  useEffect(() => {
+    setSelectedProjectIds((current) => {
+      const availableIds = new Set(projects.map(getProjectSelectionId));
+      const next = new Set([...current].filter((id) => availableIds.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [projects]);
+
+  useEffect(() => {
+    setDeleteConfirmActive(false);
+  }, [selectedProjectIds]);
+
+  const toggleProjectSelection = (project: DesignProjectSummary) => {
+    const id = getProjectSelectionId(project);
+    setSelectedProjectIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const clearSelection = () => {
+    setSelectedProjectIds(new Set());
+  };
+
+  const closeBatchActions = () => {
+    setBatchActionsOpen(false);
+    clearSelection();
+    setDeleteConfirmActive(false);
+  };
+
+  const handleDeleteSelectedProjects = async () => {
+    if (selectedCount === 0) return;
+    if (!deleteConfirmActive) {
+      setDeleteConfirmActive(true);
+      return;
+    }
+    const selectedProjects = projects.filter((project) => selectedProjectIds.has(getProjectSelectionId(project)));
+    await onDeleteProjects(selectedProjects);
+    clearSelection();
+    setDeleteConfirmActive(false);
+  };
+
+  return (
+    <section className="gtw-design-projects-page" aria-label="设计项目首页">
+      <div className="gtw-design-projects-hero">
+        <div className="gtw-design-projects-heading">
+          <h1>设计项目</h1>
+        </div>
+        <div className="gtw-design-projects-actions" aria-label="设计项目操作">
+          <button type="button" className="gtw-design-action gtw-design-action--primary" onClick={onCreateBlank} disabled={Boolean(busyAction)}>
+            {busyAction === "new" ? <Loader2 size={16} /> : <Plus size={16} />}
+            <span>新建空画板</span>
+          </button>
+          <button type="button" className="gtw-design-action" onClick={onOpenSettings}>
+            <Settings size={16} />
+            <span>设置目录</span>
+          </button>
+        </div>
+      </div>
+
+      {!hasDesignDirectory ? (
+        <div className="gtw-design-directory-warning">
+          <div>
+            <strong>当前还没有设置设计文件目录</strong>
+            <p>到全局设置里选择搞图鸭工作目录后，这里会读取真实本地设计文件。</p>
+          </div>
+          <button type="button" className="gtw-design-action" onClick={onOpenSettings}>
+            <Settings size={16} />
+            <span>设置目录</span>
+          </button>
+        </div>
+      ) : null}
+
+      <section className="gtw-design-project-section" aria-label="本地设计项目">
+        <div className="gtw-design-section-head">
+          <div>
+            <h2>本地设计文件</h2>
+          </div>
+          <div className="gtw-design-section-tools" aria-label="项目列表操作">
+            <button
+              type="button"
+              className={`gtw-design-batch-toggle${batchActionsOpen ? " is-active" : ""}`}
+              onClick={() => (batchActionsOpen ? closeBatchActions() : setBatchActionsOpen(true))}
+              disabled={filteredProjects.length === 0 || Boolean(busyAction)}
+              aria-expanded={batchActionsOpen}
+            >
+              <ListChecks size={15} />
+              <span>批量操作</span>
+            </button>
+            <div className="gtw-design-view-toggle" aria-label="切换项目视图">
+              <button type="button" className={viewMode === "grid" ? "is-active" : ""} onClick={() => setViewMode("grid")} aria-pressed={viewMode === "grid"} title="网格视图">
+                <Grid2X2 size={15} />
+              </button>
+              <button type="button" className={viewMode === "list" ? "is-active" : ""} onClick={() => setViewMode("list")} aria-pressed={viewMode === "list"} title="列表视图">
+                <List size={15} />
+              </button>
+            </div>
+            <button type="button" className="gtw-design-refresh" onClick={onRefresh} disabled={loading || Boolean(busyAction)}>
+              {loading || busyAction === "refresh" ? <Loader2 size={15} /> : <RefreshCw size={15} />}
+              <span>刷新</span>
+            </button>
+          </div>
+        </div>
+
+        {batchActionsOpen && filteredProjects.length > 0 ? (
+          <div className={`gtw-design-batch-bar${selectedCount > 0 ? " gtw-design-batch-bar--active" : ""}`}>
+            <div className="gtw-design-batch-status">
+              <span>{selectedCount > 0 ? `已选择 ${selectedCount} 个项目` : "请选择要操作的项目"}</span>
+            </div>
+            <div className="gtw-design-batch-actions">
+              <button
+                type="button"
+                className="gtw-design-light-action"
+                onClick={() => setSelectedProjectIds(allFilteredSelected ? new Set() : new Set(filteredProjectIds))}
+                disabled={Boolean(busyAction)}
+              >
+                {allFilteredSelected ? "取消全选" : "全选"}
+              </button>
+              <button type="button" className="gtw-design-danger-action" onClick={() => void handleDeleteSelectedProjects()} disabled={selectedCount === 0 || Boolean(busyAction)}>
+                {busyAction === "delete" ? <Loader2 size={14} /> : <Trash2 size={14} />}
+                <span>{deleteConfirmActive ? `确认删除 ${selectedCount} 个` : "删除所选"}</span>
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {loading && projects.length === 0 ? (
+          <div className="gtw-design-project-empty">
+            <Loader2 size={20} />
+            <p>正在读取本地设计文件...</p>
+          </div>
+        ) : filteredProjects.length > 0 && viewMode === "grid" ? (
+          <div className="gtw-design-project-grid" aria-label="项目网格">
+            {filteredProjects.map((project) => (
+              <ProjectGridItem
+                key={getProjectSelectionId(project)}
+                project={project}
+                selected={selectedProjectIds.has(getProjectSelectionId(project))}
+                disabled={Boolean(busyAction)}
+                onOpen={() => onOpenProject(project)}
+                onToggleSelection={() => toggleProjectSelection(project)}
+                selectionEnabled={batchActionsOpen}
+              />
+            ))}
+          </div>
+        ) : filteredProjects.length > 0 ? (
+          <div className="gtw-design-project-list" aria-label="项目列表">
+            {filteredProjects.map((project) => (
+              <ProjectListItem
+                key={getProjectSelectionId(project)}
+                project={project}
+                selected={selectedProjectIds.has(getProjectSelectionId(project))}
+                disabled={Boolean(busyAction)}
+                onOpen={() => onOpenProject(project)}
+                onToggleSelection={() => toggleProjectSelection(project)}
+                selectionEnabled={batchActionsOpen}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="gtw-design-project-empty">
+            <FolderOpen size={24} />
+            <h3>{hasDesignDirectory ? "还没有本地设计文件" : "未连接设计目录"}</h3>
+            <p>{hasDesignDirectory ? "新建空画板并保存到设计目录后，这里会显示真实本地项目。" : "到全局设置里选择搞图鸭工作目录，就能读取本地设计文件。"}</p>
+          </div>
+        )}
+      </section>
+
+      <section className="gtw-design-project-section" aria-label="最近设计项目">
+        <div className="gtw-design-section-head">
+          <div>
+            <h2>最近打开</h2>
+          </div>
+        </div>
+        {visibleRecents.length > 0 ? (
+          <div className="gtw-design-recent-list">
+            {visibleRecents.map((summary) => (
+              <button key={`${summary.documentId}:${summary.openedAt}`} type="button" className="gtw-design-recent-item" onClick={() => onOpenRecent(summary)} disabled={Boolean(busyAction)}>
+                <span className="gtw-design-recent-icon">
+                  <FilePlus2 size={16} />
+                </span>
+                <span className="gtw-design-recent-copy">
+                  <strong>{summary.name}</strong>
+                  <small>{formatRecentMeta(summary)}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="gtw-design-project-empty gtw-design-project-empty--compact">
+            <p>最近打开的项目会出现在这里。</p>
+          </div>
+        )}
+      </section>
+    </section>
+  );
+}
+
+function ProjectGridItem({
+  project,
+  selected,
+  disabled,
+  onOpen,
+  onToggleSelection,
+  selectionEnabled,
+}: {
+  project: DesignProjectSummary;
+  selected: boolean;
+  disabled: boolean;
+  onOpen(): void;
+  onToggleSelection(): void;
+  selectionEnabled: boolean;
+}) {
+  return (
+    <div className={`gtw-design-project-card${selected && selectionEnabled ? " is-selected" : ""}`}>
+      {selectionEnabled ? (
+        <button type="button" className="gtw-design-project-select" aria-label={selected ? `取消选择 ${project.name}` : `选择 ${project.name}`} aria-pressed={selected} onClick={onToggleSelection} disabled={disabled}>
+          <span aria-hidden="true" />
+        </button>
+      ) : null}
+      <button type="button" className="gtw-design-project-open" onClick={selectionEnabled ? onToggleSelection : onOpen} disabled={disabled}>
+        <ProjectPreview project={project} />
+        <div className="gtw-design-project-card-copy">
+          <strong>{project.name}</strong>
+          <span>{formatProjectMeta(project)}</span>
+        </div>
+      </button>
+    </div>
+  );
+}
+
+function ProjectListItem({
+  project,
+  selected,
+  disabled,
+  onOpen,
+  onToggleSelection,
+  selectionEnabled,
+}: {
+  project: DesignProjectSummary;
+  selected: boolean;
+  disabled: boolean;
+  onOpen(): void;
+  onToggleSelection(): void;
+  selectionEnabled: boolean;
+}) {
+  return (
+    <div className={`gtw-design-project-row${selected && selectionEnabled ? " is-selected" : ""}`}>
+      {selectionEnabled ? (
+        <button type="button" className="gtw-design-project-select" aria-label={selected ? `取消选择 ${project.name}` : `选择 ${project.name}`} aria-pressed={selected} onClick={onToggleSelection} disabled={disabled}>
+          <span aria-hidden="true" />
+        </button>
+      ) : null}
+      <button type="button" className="gtw-design-project-row-open" onClick={selectionEnabled ? onToggleSelection : onOpen} disabled={disabled}>
+        <ProjectPreview project={project} compact />
+        <span className="gtw-design-project-row-main">
+          <strong>{project.name}</strong>
+          <small>{project.folderName}</small>
+        </span>
+        <span>{formatDateTime(project.updatedAt)}</span>
+        <span>OpenPencil</span>
+        <span>文件</span>
+      </button>
+    </div>
+  );
+}
+
+function ProjectPreview({ project, compact = false }: { project: DesignProjectSummary; compact?: boolean }) {
+  const [imageUrl, setImageUrl] = useState<string>();
+  const objectUrlRef = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = undefined;
+    }
+    if (!project.previewRelativePath) {
+      setImageUrl(undefined);
+      return;
+    }
+
+    let cancelled = false;
+    const loadPreview = async () => {
+      try {
+        const blob = await readBlobFileFromStoredDirectory("designFiles", `${project.folderName}/${project.previewRelativePath}`);
+        if (!blob || cancelled) return;
+        const objectUrl = URL.createObjectURL(blob);
+        objectUrlRef.current = objectUrl;
+        setImageUrl(objectUrl);
+      } catch {
+        if (!cancelled) setImageUrl(undefined);
+      }
+    };
+
+    void loadPreview();
+    return () => {
+      cancelled = true;
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = undefined;
+      }
+    };
+  }, [project.folderName, project.previewRelativePath]);
+
+  return (
+    <div className={`gtw-design-project-preview${compact ? " gtw-design-project-preview--compact" : ""}${imageUrl ? " gtw-design-project-preview--image" : ""}`} aria-hidden="true">
+      {imageUrl ? <img src={imageUrl} alt="" loading="lazy" /> : <span>OpenPencil</span>}
+    </div>
+  );
+}
+
+function getProjectSelectionId(project: DesignProjectSummary) {
+  return project.documentRelativePath;
+}
+
+function formatProjectMeta(project: DesignProjectSummary) {
+  return `${formatDateTime(project.updatedAt)} · OpenPencil 文件`;
+}
+
+function formatRecentMeta(summary: RecentDesignSummary) {
+  return `${formatDateTime(summary.openedAt)} · ${summary.boardCount} 个画板`;
+}
+
+function formatDateTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "刚刚";
+  return `${date.getFullYear()}-${`${date.getMonth() + 1}`.padStart(2, "0")}-${`${date.getDate()}`.padStart(2, "0")} ${`${date.getHours()}`.padStart(2, "0")}:${`${date.getMinutes()}`.padStart(2, "0")}`;
+}

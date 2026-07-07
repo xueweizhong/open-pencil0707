@@ -1,0 +1,39 @@
+[package]
+name = "gaotuya_desktop"
+version = "0.1.0"
+description = "搞图鸭 desktop app"
+authors = ["搞图鸭"]
+edition = "2021"
+
+[[bin]]
+name = "gaotuya-desktop"
+path = "src/main.rs"
+
+[lib]
+name = "gaotuya_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["devtools", "tray-icon"] }
+tauri-plugin-dialog = "2.6.0"
+tauri-plugin-opener = "2"
+tauri-plugin-shell = "2"
+tauri-plugin-fs = { version = "2.4.5", features = ["watch"] }
+tokio = { version = "1", features = ["sync"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "blocking"] }
+base64 = "0.22"
+sha2 = "0.10"
+flate2 = "1.1"
+font-kit = "0.14.3"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+percent-encoding = "2"
+zstd = "0.13"
+zip = { version = "2", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,132 @@
+.gtw-message-viewport {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 80;
+  display: flex;
+  width: min(360px, calc(100vw - 32px));
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.gtw-message-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 14px 14px 14px 15px;
+  border: 1px solid var(--gtw-border, #eceef1);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--gtw-card, #ffffff) 94%, var(--gtw-bg, #ffffff));
+  box-shadow:
+    0 18px 42px color-mix(in srgb, #0f172a 12%, transparent),
+    0 2px 10px color-mix(in srgb, #0f172a 6%, transparent);
+  color: var(--gtw-text, #1f2328);
+  pointer-events: auto;
+  backdrop-filter: blur(16px);
+}
+
+.gtw-message-card[data-kind='success'] {
+  --gtw-message-accent: #2f9e62;
+}
+
+.gtw-message-card[data-kind='error'] {
+  --gtw-message-accent: #df5f54;
+}
+
+.gtw-message-card[data-kind='warning'] {
+  --gtw-message-accent: #d18b1f;
+}
+
+.gtw-message-card[data-kind='info'] {
+  --gtw-message-accent: #4a7ed9;
+}
+
+.gtw-message-card__icon {
+  display: inline-flex;
+  margin-top: 1px;
+  color: var(--gtw-message-accent, var(--gtw-icon-strong, #111827));
+  opacity: 1;
+}
+
+.gtw-message-card__content {
+  min-width: 0;
+}
+
+.gtw-message-card__content strong {
+  display: block;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.gtw-message-card__content p {
+  margin: 4px 0 0;
+  color: var(--gtw-text-secondary, #6b7280);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.gtw-message-card__progress {
+  height: 4px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gtw-message-accent, #4a7ed9) 14%, transparent);
+}
+
+.gtw-message-card__progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gtw-message-accent, #4a7ed9);
+  transition: width 220ms ease;
+}
+
+.gtw-message-card__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--gtw-text-tertiary, #9ca3af);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.gtw-message-card__close:hover {
+  background: var(--gtw-hover, #f7f7f8);
+  border-color: var(--gtw-border, #eceef1);
+  color: var(--gtw-text, #1f2328);
+}
+
+.gtw-app-shell[data-gtw-theme='dark'] .gtw-message-card {
+  background: color-mix(in srgb, var(--gtw-card, #2c2c2c) 92%, #ffffff 8%);
+  border-color: color-mix(in srgb, var(--gtw-border, rgb(255 255 255 / 10%)) 92%, #ffffff 8%);
+  box-shadow:
+    0 22px 48px rgb(0 0 0 / 34%),
+    0 2px 10px rgb(0 0 0 / 18%);
+}
+
+.gtw-app-shell[data-gtw-theme='dark'] .gtw-message-card__content p {
+  color: color-mix(in srgb, var(--gtw-text-secondary, rgb(255 255 255 / 70%)) 92%, #ffffff 8%);
+}
+
+.gtw-app-shell[data-gtw-theme='dark'] .gtw-message-card__close:hover {
+  border-color: var(--gtw-border, rgb(255 255 255 / 10%));
+}
+
+@media (max-width: 720px) {
+  .gtw-message-viewport {
+    right: 12px;
+    bottom: 12px;
+    width: calc(100vw - 24px);
+  }
+}
