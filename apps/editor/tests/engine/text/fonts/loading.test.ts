@@ -4,6 +4,7 @@ import type { CanvasKit, TypefaceFontProvider } from 'canvaskit-wasm'
 
 import {
   chooseLocalFontMatch,
+  DEFAULT_FONT_FAMILY,
   fontManager,
   isVariableFont,
   normalizeFontFamily,
@@ -161,28 +162,14 @@ describe('FontManager loaded font cache', () => {
     expect(recording.registrations).toHaveLength(2)
   })
 
-  test('loads downloaded cache before other sources', async () => {
+  test('does not expose downloaded font cache hooks on the editor font manager', () => {
     const manager = new FontManager()
-    const recording = createRecordingProvider()
-    const data = new ArrayBuffer(16)
-    let writes = 0
 
-    manager.attachProvider({} as CanvasKit, recording.provider)
-    manager.setDownloadedFontCache({
-      async read(family, style) {
-        return family === 'DownloadedCache' && style === 'Regular' ? data : null
-      },
-      async write() {
-        writes++
-      }
-    })
-
-    await expect(manager.loadFont('DownloadedCache', 'Regular')).resolves.toBe(data)
-    expect(recording.registrations).toEqual([{ family: 'DownloadedCache', byteLength: 16 }])
-    expect(writes).toBe(0)
+    expect('setDownloadedFontCache' in manager).toBe(false)
+    expect('loadCachedFont' in manager).toBe(false)
   })
 
-  test('loads bundled Inter ExtraBold without network access', async () => {
+  test('does not load Inter as a bundled font without network access', async () => {
     const manager = new FontManager()
     const recording = createRecordingProvider()
     const originalFetch = globalThis.fetch
@@ -194,8 +181,8 @@ describe('FontManager loaded font cache', () => {
       manager.attachProvider({} as CanvasKit, recording.provider)
       const data = await manager.loadFont('Inter', 'ExtraBold')
 
-      expect(data?.byteLength).toBeGreaterThan(0)
-      expect(recording.registrations).toEqual([{ family: 'Inter', byteLength: data?.byteLength }])
+      expect(data).toBeNull()
+      expect(recording.registrations).toEqual([])
     } finally {
       globalThis.fetch = originalFetch
     }
@@ -215,7 +202,7 @@ describe('collectFontKeys', () => {
     expect(fontManager.collectFontKeys(graph, [id])).toEqual([])
   })
 
-  test('includes default font (Inter) in collected keys', () => {
+  test('includes default system font in collected keys', () => {
     const graph = new SceneGraph()
     const id = graph.createNode('TEXT', pageId(graph), {
       name: 'Label',
@@ -224,10 +211,9 @@ describe('collectFontKeys', () => {
       width: 100,
       height: 20,
       text: 'Hello',
-      fontFamily: 'Inter',
       fontWeight: 400
     }).id
-    expect(fontManager.collectFontKeys(graph, [id])).toEqual([['Inter', 'Regular']])
+    expect(fontManager.collectFontKeys(graph, [id])).toEqual([[DEFAULT_FONT_FAMILY, 'Regular']])
   })
 
   test('collects non-default font family', () => {
@@ -538,21 +524,15 @@ describe('isVariableFont', () => {
 })
 
 describe('fetchBundledFont', () => {
-  test('loads Inter-Regular.ttf from assets in headless', async () => {
-    const buffer = await fontManager.fetchBundledFont('/Inter-Regular.ttf')
+  test('loads bundled Arabic fallback font from assets in headless', async () => {
+    const buffer = await fontManager.fetchBundledFont('/NotoNaskhArabic-Regular.ttf')
     expect(buffer).toBeInstanceOf(ArrayBuffer)
-    expect(expectDefined(buffer, 'Inter font buffer').byteLength).toBeGreaterThan(100_000)
-  })
-
-  test('loads Inter-Bold.ttf from assets in headless', async () => {
-    const buffer = await fontManager.fetchBundledFont('/Inter-Bold.ttf')
-    expect(buffer).toBeInstanceOf(ArrayBuffer)
-    expect(expectDefined(buffer, 'Inter bold font buffer').byteLength).toBeGreaterThan(100_000)
+    expect(expectDefined(buffer, 'Arabic fallback font buffer').byteLength).toBeGreaterThan(100_000)
   })
 
   test('returns valid TTF data', async () => {
-    const buffer = await fontManager.fetchBundledFont('/Inter-Regular.ttf')
-    const view = new DataView(expectDefined(buffer, 'Inter font buffer'))
+    const buffer = await fontManager.fetchBundledFont('/NotoNaskhArabic-Regular.ttf')
+    const view = new DataView(expectDefined(buffer, 'Arabic fallback font buffer'))
     // TrueType magic: 0x00010000
     expect(view.getUint32(0)).toBe(0x00010000)
   })

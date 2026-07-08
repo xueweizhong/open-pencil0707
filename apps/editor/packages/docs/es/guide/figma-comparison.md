@@ -81,7 +81,7 @@ Comparación característica por característica de las capacidades de Figma Des
 |---------------|--------|-------|
 | Herramienta de texto y edición inline | ✅ | Edición nativa en canvas, textarea fantasma, cursor/selección/selección de palabra, arrastre, doble/triple clic, style runs (<kbd>⌘</kbd><kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>, botón S) |
 | Renderizado de texto (Paragraph API) | ✅ | CanvasKit Paragraph para shaping, saltos de línea, métricas |
-| Carga de fuentes (fuentes del sistema) | ✅ | Inter por defecto, font-kit en Tauri con cache OnceLock, queryLocalFonts en navegador |
+| Carga de fuentes (fuentes del sistema) | ✅ | System UI por defecto, font-kit en Tauri con cache OnceLock, precarga al iniciar, índice de fuentes WebDAV, queryLocalFonts en navegador |
 | Familia y peso de fuente | ✅ | FontPicker con scroll virtual, búsqueda, vista previa CSS |
 | Tamaño de fuente y altura de línea | ✅ | Editable en sección de tipografía |
 | Alineación de texto | 🟡 | Alineación básica; Figma tiene alineación vertical y modos auto-ancho/alto |

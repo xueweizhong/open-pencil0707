@@ -4,6 +4,7 @@ import { createEditor } from '@open-pencil/core/editor'
 import { BUILTIN_IO_FORMATS, IORegistry } from '@open-pencil/core/io'
 import { SceneGraph } from '@open-pencil/scene-graph'
 
+import { migrateLegacyDefaultFonts } from '@/app/document/io/font-migration'
 import {
   getActiveEditorStore,
   setActiveEditorStore,
@@ -16,14 +17,19 @@ import {
   defineEditorStoreAccessors
 } from '@/app/editor/session/modules'
 import { createInitialAppEditorState, type AppEditorState } from '@/app/editor/session/types'
+import { installGaotuyaLogoAutoMatching } from '@/app/gaotuya-tools/logo-auto-match'
 import { registerGaotuyaTools } from '@/app/gaotuya-tools/register'
-import { installHostAppContextListener } from '@/app/shell/host-profile'
+import {
+  installHostAppContextListener,
+  syncHostEditorPreferencesToStore
+} from '@/app/shell/host-profile'
 
 export { EDITOR_TOOLS as TOOLS, TOOL_SHORTCUTS } from '@open-pencil/core/editor'
 export type { BuiltinTool, EditorToolDef as ToolDef, Tool } from '@open-pencil/core/editor'
 
 export function createEditorStore(initialGraph?: SceneGraph) {
   const graph = initialGraph ?? new SceneGraph()
+  migrateLegacyDefaultFonts(graph)
 
   const state = shallowReactive<AppEditorState>(createInitialAppEditorState(graph.getPages()[0].id))
 
@@ -55,6 +61,10 @@ export function createEditorStore(initialGraph?: SceneGraph) {
 
   const store = {
     ...editor,
+    replaceGraph(newGraph: SceneGraph) {
+      migrateLegacyDefaultFonts(newGraph)
+      editor.replaceGraph(newGraph)
+    },
     state,
     selectedNodes,
     selectedNode,
@@ -65,6 +75,8 @@ export function createEditorStore(initialGraph?: SceneGraph) {
   }
 
   defineEditorStoreAccessors(store, editor)
+  syncHostEditorPreferencesToStore(store)
+  installGaotuyaLogoAutoMatching(store)
 
   return store
 }

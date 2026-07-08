@@ -16,5 +16,13 @@ pub fn handle_menu_event<R: tauri::Runtime>(app: &tauri::AppHandle<R>, event_id:
         return;
     }
 
+    #[cfg(debug_assertions)]
+    if event_id == "workbench.reload" {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.eval("window.location.reload()");
+        }
+        return;
+    }
+
     let _ = app.emit("menu-event", event_id);
 }

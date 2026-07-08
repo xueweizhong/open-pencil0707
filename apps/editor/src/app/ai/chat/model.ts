@@ -7,6 +7,8 @@ import type { LanguageModel } from 'ai'
 
 import type { AIProviderID } from '@open-pencil/core/constants'
 
+import { desktopHostFetch } from '@/app/desktop-host/http'
+import { hasDesktopHostBridge } from '@/app/desktop-host/bridge'
 import { isTauri } from '@/app/tauri/env'
 import { tauriFetch } from '@/app/tauri/http'
 
@@ -17,6 +19,14 @@ export type ModelConfig = {
   customModelID: string
   customBaseURL: string
   customAPIType: 'completions' | 'responses'
+}
+
+export type AIHTTPRuntime = 'tauri' | 'desktop-host' | 'browser'
+
+export function aiHTTPRuntime(): AIHTTPRuntime {
+  if (hasDesktopHostBridge()) return 'desktop-host'
+  if (isTauri()) return 'tauri'
+  return 'browser'
 }
 
 export function resolveLanguageModelID(
@@ -31,7 +41,14 @@ export function resolveLanguageModelID(
 }
 
 function desktopFetch(): typeof fetch | undefined {
-  return isTauri() ? tauriFetch : undefined
+  switch (aiHTTPRuntime()) {
+    case 'tauri':
+      return tauriFetch
+    case 'desktop-host':
+      return desktopHostFetch
+    case 'browser':
+      return undefined
+  }
 }
 
 export function createLanguageModel(config: ModelConfig): LanguageModel {

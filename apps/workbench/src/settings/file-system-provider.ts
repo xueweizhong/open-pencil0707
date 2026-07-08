@@ -100,6 +100,24 @@ export type RemoveBackgroundDesktopResult = {
   backendId: string;
 };
 
+export type ProxyHttpHeader = {
+  name: string;
+  value: string;
+};
+
+export type ProxyHttpRequest = {
+  url: string;
+  method?: string;
+  headers?: ProxyHttpHeader[];
+  body?: ArrayBuffer;
+};
+
+export type ProxyHttpResponse = {
+  status: number;
+  headers: ProxyHttpHeader[];
+  body: ArrayBuffer;
+};
+
 export type CanvasAgentConfig = {
   url: string;
   token: string;
@@ -110,6 +128,12 @@ export type CanvasAgentConfig = {
   canvasUrl?: string;
   entryPath?: string;
   startedAt?: string;
+};
+
+export type SystemFontFamily = {
+  family: string;
+  displayName?: string;
+  styles: string[];
 };
 
 export type DesktopRuntime = {
@@ -128,6 +152,8 @@ export type DesktopRuntime = {
   revealPluginDirectory?: () => Promise<void>;
   listLocalLogoAssets?: () => Promise<LocalLogoAsset[]>;
   readLocalLogoAsset?: (relativePath: string) => Promise<ArrayBuffer>;
+  listSystemFonts?: () => Promise<SystemFontFamily[]>;
+  loadSystemFont?: (family: string, style: string) => Promise<ArrayBuffer>;
   revealPath?: (key: AppStorageRootKey | AppDirectoryKey, relativePath?: string) => Promise<void>;
   readCanvasAgentConfig?: () => Promise<CanvasAgentConfig | undefined>;
   trackUsageEvent?: (kind: string, detail?: Record<string, unknown>) => Promise<{ ok: true }>;
@@ -136,6 +162,7 @@ export type DesktopRuntime = {
   chooseDesignOpenPath?: () => Promise<string | undefined>;
   readAbsoluteFile?: (path: string) => Promise<ArrayBuffer>;
   writeAbsoluteFile?: (path: string, bytes: ArrayBuffer) => Promise<void>;
+  proxyHttpRequest?: (request: ProxyHttpRequest) => Promise<ProxyHttpResponse>;
   setActiveAppMenu?: (profile: 'workbench' | 'ai-studio' | 'editor') => Promise<void>;
   syncWindowAppearance?: (themeMode: AppThemeMode, closeBehavior: CloseWindowBehavior) => Promise<void>;
   readRemoteResourceCenter?: () => Promise<RemoteResourceCenterData>;
@@ -271,6 +298,13 @@ function createTauriDesktopRuntime(): DesktopRuntime | undefined {
       if (!bytes) throw new Error('Logo 文件不存在。');
       return bytes;
     },
+    listSystemFonts: () => invokeCommand<SystemFontFamily[]>('list_system_fonts'),
+    loadSystemFont: async (family, style) => {
+      const bytes = await invokeCommand<unknown>('load_system_font', { family, style });
+      const buffer = arrayLikeToArrayBuffer(bytes);
+      if (!buffer) throw new Error('系统字体文件为空。');
+      return buffer;
+    },
     revealPath: async (key, relativePath = '') => {
       await invokeCommand('reveal_path', { key, relativePath });
     },
@@ -304,6 +338,21 @@ function createTauriDesktopRuntime(): DesktopRuntime | undefined {
     },
     writeAbsoluteFile: async (path, bytes) => {
       await invokeCommand('write_absolute_file', { path, bytes: Array.from(new Uint8Array(bytes)) });
+    },
+    proxyHttpRequest: async (request) => {
+      const response = await invokeCommand<{
+        status: number;
+        headers: ProxyHttpHeader[];
+        body: unknown;
+      }>('proxy_http_request', {
+        request: {
+          ...request,
+          body: request.body ? Array.from(new Uint8Array(request.body)) : undefined,
+        },
+      });
+      const body = arrayLikeToArrayBuffer(response.body);
+      if (!body) throw new Error('桌面 HTTP 代理响应为空。');
+      return { status: response.status, headers: response.headers, body };
     },
     setActiveAppMenu: async (profile) => {
       await invokeCommand('set_active_app_menu', { profile });

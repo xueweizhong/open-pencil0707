@@ -10,6 +10,7 @@ const ctx = useProviderSettingsContext()
     v-if="!ctx.isACP"
     :status="ctx.connectionTestStatus"
     :reason="ctx.connectionTestReason"
+    :detail="ctx.connectionTestDetail"
     :disabled="!ctx.canTestConnection"
     @test="ctx.testConnection"
   />

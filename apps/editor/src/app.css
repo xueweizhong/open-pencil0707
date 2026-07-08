@@ -100,9 +100,11 @@ body,
 
 body {
   font-family:
-    Inter,
     system-ui,
     -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    'Microsoft YaHei',
     sans-serif;
   font-size: 13px;
   color: var(--color-surface);

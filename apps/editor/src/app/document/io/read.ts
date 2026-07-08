@@ -4,6 +4,8 @@ import { computeAllLayouts } from '@open-pencil/core/layout'
 
 import { yieldToUI } from '@/app/document/io/browser'
 import { applyImportedDocument } from '@/app/document/io/imported-document'
+import { migrateLegacyDefaultFonts } from '@/app/document/io/font-migration'
+import { ensureCurrentPageFonts } from '@/app/editor/fonts'
 import { readReloadSource } from '@/app/document/io/reload-source'
 import { captureReloadState, restoreReloadState } from '@/app/document/io/reload-state'
 import { toast } from '@/app/shell/ui'
@@ -48,6 +50,7 @@ export function createOpenActions({
       const imported = await readFigFile(file, { populate: 'first-page' })
       await yieldToUI()
       await applyImportedDocument(editor, imported)
+      void ensureCurrentPageFonts(editor)
       state.documentName = file.name.replace(/\.fig$/i, '')
       setDocumentSource(file.name, 'fig', handle, path)
       await fitCurrentPageToViewport()
@@ -82,11 +85,13 @@ export function createReloadActions({
     })
     if (!imported) return
     const pageId = imported.getNode(snapshot.pageId) ? snapshot.pageId : imported.getPages()[0]?.id
+    migrateLegacyDefaultFonts(imported)
     if (pageId) computeAllLayouts(imported, pageId)
     editor.replaceGraph(imported)
 
     editor.undo.clear()
     restoreReloadState(editor, state, snapshot)
+    void ensureCurrentPageFonts(editor)
     editor.requestRender()
     setSavedVersion(state.sceneVersion)
   }

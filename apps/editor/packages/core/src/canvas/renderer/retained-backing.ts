@@ -339,7 +339,7 @@ function startSceneBackingBuild(r: SkiaRenderer, graph: SceneGraph, sceneVersion
   const pageNode = graph.getNode(r.pageId ?? graph.rootId)
   const surface = createSceneBackingSurface(r, backing.width, backing.height)
   if (!surface) return
-  surface.getCanvas().clear(r.ck.Color4f(r.pageColor.r, r.pageColor.g, r.pageColor.b, 1))
+  surface.getCanvas().clear(r.ck.Color4f(0, 0, 0, 0))
   r.sceneBackingBuild = {
     surface,
     graph,
@@ -405,7 +405,7 @@ function recordSceneBacking(r: SkiaRenderer, graph: SceneGraph, sceneVersion: nu
   const surface = createSceneBackingSurface(r, backing.width, backing.height)
   if (!surface) return
   const canvas = surface.getCanvas()
-  canvas.clear(r.ck.Color4f(r.pageColor.r, r.pageColor.g, r.pageColor.b, 1))
+  canvas.clear(r.ck.Color4f(0, 0, 0, 0))
   const pageNode = graph.getNode(r.pageId ?? graph.rootId)
   if (pageNode) {
     for (const childId of pageNode.childIds) {

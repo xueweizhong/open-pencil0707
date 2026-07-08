@@ -2,7 +2,6 @@
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { onMounted, ref } from 'vue'
 
-import { isTauri } from '@/app/tauri/env'
 import { useFontSettings } from '@/components/FontSettings/use'
 import { useI18n } from '@open-pencil/vue'
 import Tip from '@/components/ui/Tip.vue'
@@ -23,30 +22,25 @@ const secondaryButton = useButtonUI({
     base: 'w-full bg-input px-2 py-1.5 text-[10px] font-medium text-surface hover:bg-hover disabled:opacity-50'
   }
 })
-const showDownloadedFonts = isTauri()
 const popoverOpen = ref(false)
 
 const {
   accessState,
   accessStateLabel,
   busyAction,
-  cacheCount,
-  cacheSize,
-  cacheUpdatedLabel,
   canRequestLocalFonts,
   status,
-  clearCache,
-  refreshSummary,
+  refreshState,
   requestAccess
 } = useFontSettings()
 
 function setPopoverOpen(value: boolean) {
   popoverOpen.value = value
-  if (value) void refreshSummary()
+  if (value) void refreshState()
 }
 
 onMounted(() => {
-  void refreshSummary()
+  void refreshState()
 })
 </script>
 
@@ -78,11 +72,7 @@ onMounted(() => {
             <div>
               <h3 class="text-[11px] font-semibold text-surface">{{ dialogs.fontSettings }}</h3>
               <p class="mt-0.5 text-[10px] leading-relaxed text-muted">
-                {{
-                  showDownloadedFonts
-                    ? dialogs.fontSettingsDesktopDescription
-                    : dialogs.fontSettingsBrowserDescription
-                }}
+                {{ dialogs.fontSettingsDesktopDescription }}
               </p>
             </div>
           </div>
@@ -91,14 +81,6 @@ onMounted(() => {
             <div class="flex justify-between gap-3 text-muted">
               <span>{{ dialogs.localFonts }}</span>
               <span class="text-surface">{{ accessStateLabel }}</span>
-            </div>
-            <div v-if="showDownloadedFonts" class="flex justify-between gap-3 text-muted">
-              <span>{{ dialogs.downloadedCache }}</span>
-              <span class="text-surface">{{ cacheCount }} fonts · {{ cacheSize }}</span>
-            </div>
-            <div v-if="showDownloadedFonts" class="flex justify-between gap-3 text-muted">
-              <span>{{ dialogs.lastUpdated }}</span>
-              <span class="text-surface">{{ cacheUpdatedLabel }}</span>
             </div>
           </div>
 
@@ -124,27 +106,6 @@ onMounted(() => {
                 {{ busyAction === 'access' ? dialogs.requesting : dialogs.allow }}
               </button>
             </div>
-          </div>
-
-          <div v-if="showDownloadedFonts" class="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              data-test-id="font-settings-refresh-cache"
-              :class="secondaryButton.base"
-              :disabled="busyAction !== null"
-              @click="refreshSummary"
-            >
-              {{ dialogs.refresh }}
-            </button>
-            <button
-              type="button"
-              data-test-id="font-settings-clear-cache"
-              :class="secondaryButton.base"
-              :disabled="busyAction !== null || cacheCount === 0"
-              @click="clearCache"
-            >
-              {{ dialogs.clearCache }}
-            </button>
           </div>
 
           <p

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Download } from 'lucide-react';
-import { getDesktopRuntime } from '../settings/file-system-provider';
+import { getDesktopRuntime, readBlobFileFromStoredDirectory } from '../settings/file-system-provider';
 import type { GalleryCardItem } from './workspace-types';
 
 type GalleryCoverLoadState = 'idle' | 'loading' | 'loaded' | 'error';
@@ -45,12 +45,14 @@ export function GalleryMasonry({
   className = '',
   minColumnWidth = 220,
   onItemDownload,
+  showPlaceholderActions = true,
 }: {
   items: readonly GalleryCardItem[];
   columns?: number;
   className?: string;
   minColumnWidth?: number;
   onItemDownload?(item: GalleryCardItem): void;
+  showPlaceholderActions?: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [resolvedColumns, setResolvedColumns] = useState(() => Math.max(1, Math.trunc(columns) || 1));
@@ -113,12 +115,12 @@ export function GalleryMasonry({
                     <Download size={15} aria-hidden="true" />
                   </button>
                 </div>
-              ) : (
+              ) : showPlaceholderActions ? (
                 <div className="gtw-gallery-actions" aria-hidden="true">
                   <span>♡</span>
                   <span>⋯</span>
                 </div>
-              )}
+              ) : null}
               <div className="gtw-gallery-overlay">
                 <span>{item.tag}</span>
                 <strong>{item.title}</strong>
@@ -243,6 +245,10 @@ async function readGalleryImageBytes(
     }
     return desktopRuntime.readRemoteTemplateFile(image.remoteDirPath, image.previewPath);
   }
+  if (image.kind === 'local-design-preview') {
+    const blob = await readBlobFileFromStoredDirectory('designFiles', image.previewRelativePath);
+    return blob ? blob.arrayBuffer() : undefined;
+  }
   if (!desktopRuntime?.readRemoteLibraryFile) {
     return undefined;
   }
@@ -250,7 +256,13 @@ async function readGalleryImageBytes(
 }
 
 function getGalleryImagePath(image: NonNullable<GalleryCardItem['image']>) {
-  return image.kind === 'remote-template-preview' ? image.previewPath : image.relativePath;
+  if (image.kind === 'remote-template-preview') {
+    return image.previewPath;
+  }
+  if (image.kind === 'local-design-preview') {
+    return image.previewRelativePath;
+  }
+  return image.relativePath;
 }
 
 function getImageMimeType(relativePath: string) {

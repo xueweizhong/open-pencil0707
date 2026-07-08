@@ -23,6 +23,7 @@ import {
 } from './strokes'
 import { drawFigmaDerivedText } from './text-derived'
 import { textNodeToOutlinePath } from './text-outlines'
+import { resolveTextParagraphY } from './text'
 
 function drawVisibleFills(
   r: SkiaRenderer,
@@ -621,11 +622,11 @@ function drawGradientText(
   r: SkiaRenderer,
   canvas: Canvas,
   node: SceneNode,
+  paragraph: ReturnType<SkiaRenderer['buildParagraph']>,
   paragraphY: number
 ): boolean {
   if (!r.fontsLoaded || !r.fontProvider) return false
 
-  const paragraph = r.buildParagraph(node, r.ck.Color4f(0, 0, 0, 1))
   try {
     r.effectLayerPaint.setImageFilter(null)
     r.effectLayerPaint.setColorFilter(null)
@@ -641,7 +642,6 @@ function drawGradientText(
     canvas.restore()
     return true
   } finally {
-    paragraph.delete()
     r.effectLayerPaint.setImageFilter(null)
     r.effectLayerPaint.setColorFilter(null)
     r.effectLayerPaint.setBlendMode(r.ck.BlendMode.SrcOver)
@@ -658,7 +658,6 @@ export function renderText(r: SkiaRenderer, canvas: Canvas, node: SceneNode, fil
     canvas.clipRect(r.ck.LTRBRect(0, 0, node.width, node.height), r.ck.ClipOp.Intersect, false)
   }
 
-  const paragraphY = 0
   if (node.textPicture) {
     const pic = r.ck.MakePicture(node.textPicture)
     if (pic) {
@@ -684,14 +683,25 @@ export function renderText(r: SkiaRenderer, canvas: Canvas, node: SceneNode, fil
     canvas.restore()
     return
   }
-  if (isGradientFill(fill) && drawGradientText(r, canvas, node, paragraphY)) {
-    canvas.restore()
-    return
+  if (isGradientFill(fill)) {
+    const paragraph = r.buildParagraph(node, r.ck.Color4f(0, 0, 0, 1))
+    try {
+      const paragraphY = resolveTextParagraphY(node, paragraph.getHeight())
+      if (drawGradientText(r, canvas, node, paragraph, paragraphY)) {
+        canvas.restore()
+        return
+      }
+    } finally {
+      paragraph.delete()
+    }
   }
   if (r.fontsLoaded && r.fontProvider) {
     const paragraph = r.buildParagraph(node, r.fillPaint.getColor())
+    const paragraphY = resolveTextParagraphY(node, paragraph.getHeight())
     canvas.drawParagraph(paragraph, 0, paragraphY)
     paragraph.delete()
+    canvas.restore()
+    return
   } else if (r.textFont) {
     canvas.drawText(text, 0, node.fontSize || r.DEFAULT_FONT_SIZE, r.fillPaint, r.textFont)
   }

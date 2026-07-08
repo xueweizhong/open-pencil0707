@@ -8,7 +8,10 @@ import {
   readLogoData,
   upsertGaotuyaPluginData
 } from '@/app/gaotuya-tools/metadata'
-import { applyLogoImageToNamedLinkedLogos } from '@/app/gaotuya-tools/logo-sync'
+import {
+  applyLogoImageToLinkedLogos,
+  applyLogoImageToNamedLinkedLogos
+} from '@/app/gaotuya-tools/logo-sync'
 import { firstPageId, makeSceneGraph } from '#tests/helpers/scene'
 
 function imageFill(hash: string): Fill {
@@ -109,5 +112,24 @@ describe('gaotuya linked logo sync', () => {
     expect(changedIds).toEqual([source.id])
     expect(readLogoData(graph.getNode(source.id))?.asset?.imageHash).toBe('new-hash')
     expect(readLogoData(graph.getNode(sameName.id))?.asset?.imageHash).toBe('old-hash')
+  })
+
+  test('auto-matching can update every linked logo across the file regardless of layer name', () => {
+    const graph = makeSceneGraph()
+    const pageId = firstPageId(graph)
+    const secondPage = graph.addPage('Page 2')
+    const first = createLogoNode(graph, pageId, 'LOGO 一', { linkedByName: true })
+    const second = createLogoNode(graph, secondPage.id, 'LOGO 二', { linkedByName: true })
+    const disabled = createLogoNode(graph, secondPage.id, 'LOGO 三', { linkedByName: false })
+
+    const changedIds = applyLogoImageToLinkedLogos(graph, {
+      fill: imageFill('school-hash'),
+      asset: { imageHash: 'school-hash', name: 'school.png' }
+    })
+
+    expect(changedIds).toEqual([first.id, second.id])
+    expect(readLogoData(graph.getNode(first.id))?.asset?.imageHash).toBe('school-hash')
+    expect(readLogoData(graph.getNode(second.id))?.asset?.imageHash).toBe('school-hash')
+    expect(readLogoData(graph.getNode(disabled.id))?.asset?.imageHash).toBe('old-hash')
   })
 })

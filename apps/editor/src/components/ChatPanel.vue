@@ -199,7 +199,7 @@ function handleClearChat() {
         >
           <icon-lucide-clipboard-copy v-if="!debugCopied" class="size-3" />
           <icon-lucide-check v-else class="size-3 text-green-400" />
-          {{ debugCopied ? 'Copied' : 'Copy log' }}
+          {{ debugCopied ? dialogs.copied : dialogs.copyLog }}
         </AppTextButton>
         <AppTextButton
           v-if="IS_DEV && hasAcpDebugEntries()"
@@ -208,14 +208,14 @@ function handleClearChat() {
         >
           <icon-lucide-bug v-if="!acpLogCopied" class="size-3" />
           <icon-lucide-check v-else class="size-3 text-green-400" />
-          {{ acpLogCopied ? 'Copied' : 'ACP log' }}
+          {{ acpLogCopied ? dialogs.copied : 'ACP log' }}
         </AppTextButton>
         <AppTextButton
           :ui="{ base: 'flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-hover' }"
           @click="handleClearChat"
         >
           <icon-lucide-trash-2 class="size-3" />
-          Clear
+          {{ dialogs.clear }}
         </AppTextButton>
       </div>
 

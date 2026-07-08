@@ -81,7 +81,7 @@ Confronto funzionalità per funzionalità delle capacità di Figma Design con lo
 |-------------|-------|------|
 | Strumento testo e modifica inline | ✅ | Modifica nativa sul canvas, textarea phantom, style run (<kbd>⌘</kbd><kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>, pulsante S) |
 | Rendering testo (Paragraph API) | ✅ | CanvasKit Paragraph per shaping, interruzione riga, metriche |
-| Caricamento font (font di sistema) | ✅ | Inter default, font-kit in Tauri con cache OnceLock, queryLocalFonts nel browser |
+| Caricamento font (font di sistema) | ✅ | System UI predefinito, font-kit in Tauri con cache OnceLock, precaricamento all’avvio, indice font WebDAV, queryLocalFonts nel browser |
 | Famiglia e peso font | ✅ | FontPicker con scroll virtuale, ricerca, anteprima CSS |
 | Dimensione font e altezza riga | ✅ | Modificabile nella sezione tipografia |
 | Allineamento testo | 🟡 | Allineamento base; Figma ha allineamento verticale e modi auto-larghezza/altezza |

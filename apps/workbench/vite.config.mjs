@@ -658,6 +658,9 @@ async function downloadRemoteTemplatePackage(template, directories) {
   if (template.packageHash && hashBuffer(packageBuffer) !== template.packageHash) {
     throw new Error(`模板包校验失败：${template.name}`);
   }
+  if (isDesignFilePackagePath(packagePath)) {
+    return writeDesignTemplateFile(template, packagePath, packageBuffer, directories);
+  }
   const templatePackage = await parseTemplatePackage(packageBuffer);
   const designFilesRoot = await getConfiguredDirectory('designFiles', directories);
   const localRelativePath = `online/${safeRelativePath(template.id)}`;
@@ -680,6 +683,20 @@ async function downloadRemoteTemplatePackage(template, directories) {
     downloadedAt: new Date().toISOString(),
   }, null, 2), 'utf8');
   return { templateId: template.id, localRelativePath, bytes: packageBuffer.byteLength, fileCount: templatePackage.files.length };
+}
+
+function isDesignFilePackagePath(packagePath) {
+  return ['fig', 'pen'].includes(packagePath.split('.').pop()?.toLowerCase());
+}
+
+async function writeDesignTemplateFile(template, packagePath, packageBuffer, directories) {
+  const designFilesRoot = await getConfiguredDirectory('designFiles', directories);
+  const extension = packagePath.split('.').pop()?.toLowerCase() || 'fig';
+  const localRelativePath = `online/${safeRelativePath(template.id)}.${extension}`;
+  const outputPath = resolveInsideDirectory(designFilesRoot, localRelativePath);
+  await fs.mkdir(dirname(outputPath), { recursive: true });
+  await fs.writeFile(outputPath, packageBuffer);
+  return { templateId: template.id, localRelativePath, bytes: packageBuffer.byteLength, fileCount: 1 };
 }
 
 async function downloadLegacyRemoteTemplateFiles(config, template, remoteDirPath, directories) {

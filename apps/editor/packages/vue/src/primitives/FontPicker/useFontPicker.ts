@@ -1,5 +1,5 @@
 import { useFilter } from 'reka-ui'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, type Ref } from 'vue'
 
 import type { FontFamilyOption } from '@open-pencil/core/text'
 
@@ -23,6 +23,8 @@ export interface UseFontPickerOptions {
   localFontAccess?: FontAccessController
   /** Optional callback fired after a family is selected. */
   onSelect?: (family: string) => void
+  /** Changes when the host font library has been updated and cached options should reload. */
+  refreshKey?: Ref<unknown>
 }
 
 function normalizeOptions(items: string[] | FontFamilyOption[]): FontFamilyOption[] {
@@ -60,6 +62,18 @@ export function useFontPicker(options: UseFontPickerOptions) {
     }
   }
 
+  async function reloadFamilies() {
+    if (loading.value) return
+    families.value = []
+    if (open.value) await loadFamilies()
+  }
+
+  if (options.refreshKey) {
+    watch(options.refreshKey, () => {
+      void reloadFamilies()
+    })
+  }
+
   watch(open, async (isOpen) => {
     if (!isOpen) return
     searchTerm.value = ''
@@ -95,6 +109,7 @@ export function useFontPicker(options: UseFontPickerOptions) {
     filtered,
     loading,
     accessState,
+    reloadFamilies,
     requestAccess,
     select
   }

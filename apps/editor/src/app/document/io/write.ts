@@ -13,6 +13,16 @@ type DocumentWriterOptions = {
   setLastWriteTime: (time: number) => void
 }
 
+function assertFigFileBytes(data: Uint8Array): Uint8Array {
+  if (!(data instanceof Uint8Array)) {
+    throw new TypeError('设计文件保存失败：导出结果不是二进制数据。')
+  }
+  if (data.byteLength < 4 || data[0] !== 0x50 || data[1] !== 0x4b) {
+    throw new Error('设计文件保存失败：导出结果不是有效 .fig 数据。')
+  }
+  return data
+}
+
 export function createDocumentWriter({
   state,
   getFilePath,
@@ -21,17 +31,18 @@ export function createDocumentWriter({
   setLastWriteTime
 }: DocumentWriterOptions) {
   return async function writeFile(data: Uint8Array, savedVersion = state.sceneVersion) {
+    const figData = assertFigFileBytes(data)
     setLastWriteTime(Date.now())
     const filePath = getFilePath()
     const fileHandle = getFileHandle()
     if (filePath && isTauri()) {
       const { writeFile: tauriWrite } = await import('@tauri-apps/plugin-fs')
-      await tauriWrite(filePath, data)
+      await tauriWrite(filePath, figData)
       setSavedVersion(savedVersion)
       return
     }
     if (filePath && hasDesktopHostBridge()) {
-      const bytes = new Uint8Array(data)
+      const bytes = new Uint8Array(figData)
       await requestDesktopHost('writeAbsoluteFile', { path: filePath, bytes: bytes.buffer }, [
         bytes.buffer
       ])
@@ -40,7 +51,7 @@ export function createDocumentWriter({
     }
     if (fileHandle) {
       const writable = await fileHandle.createWritable()
-      await writable.write(new Uint8Array(data))
+      await writable.write(new Uint8Array(figData))
       await writable.close()
       setSavedVersion(savedVersion)
     }

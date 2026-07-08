@@ -30,6 +30,7 @@ const baseURLInput = ref(customBaseURL.value)
 const customModelInput = ref(customModelID.value)
 const connectionTestStatus = ref<'idle' | 'testing' | 'success' | 'error'>('idle')
 const connectionTestReason = ref<ProviderConnectionTestFailureReason | null>(null)
+const connectionTestDetail = ref<string | null>(null)
 
 const canTestConnection = computed(() => {
   if (isACP.value) return false
@@ -48,6 +49,7 @@ const canTestConnection = computed(() => {
 function resetConnectionTest() {
   connectionTestStatus.value = 'idle'
   connectionTestReason.value = null
+  connectionTestDetail.value = null
 }
 
 watch([providerID, keyInput, baseURLInput, customModelInput, customAPIType], resetConnectionTest)
@@ -56,6 +58,7 @@ async function testConnection() {
   if (connectionTestStatus.value === 'testing') return
   connectionTestStatus.value = 'testing'
   connectionTestReason.value = null
+  connectionTestDetail.value = null
 
   const result = await testProviderConnection({
     providerID: providerID.value,
@@ -73,11 +76,13 @@ async function testConnection() {
   if (result.ok) {
     connectionTestStatus.value = 'success'
     connectionTestReason.value = null
+    connectionTestDetail.value = null
     return
   }
 
   connectionTestStatus.value = 'error'
   connectionTestReason.value = result.reason
+  connectionTestDetail.value = result.detail
 }
 
 function save() {
@@ -128,6 +133,7 @@ function save() {
       <ProviderConnectionTestButton
         :status="connectionTestStatus"
         :reason="connectionTestReason"
+        :detail="connectionTestDetail"
         :disabled="!canTestConnection"
         @test="testConnection"
       />

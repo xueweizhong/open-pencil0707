@@ -14,6 +14,10 @@ function onAlignChange(val: AcceptableValue) {
   if (val) ctx.setAlign(val as 'LEFT' | 'CENTER' | 'RIGHT')
 }
 
+function onVerticalAlignChange(val: AcceptableValue) {
+  if (val) ctx.setVerticalAlign(val as 'TOP' | 'CENTER' | 'BOTTOM')
+}
+
 function onFormattingChange(val: AcceptableValue | AcceptableValue[]) {
   if (Array.isArray(val)) ctx.onFormattingChange(val as string[])
 }
@@ -25,6 +29,7 @@ const actions = {
   updateProp: ctx.updateProp,
   commitProp: ctx.commitProp,
   align: onAlignChange,
+  verticalAlign: onVerticalAlignChange,
   formatting: onFormattingChange,
   toggleBold: ctx.toggleBold,
   toggleItalic: ctx.toggleItalic,

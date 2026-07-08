@@ -23,20 +23,41 @@ import {
 
 import type { FontPickerUi } from '#vue/primitives/FontPicker/types'
 
-const { listFamilies, localFontAccess, ui, emptySearchText, emptyFontsText, emptyFontsHint } =
-  defineProps<{
-    listFamilies: () => Promise<string[] | FontFamilyOption[]>
-    localFontAccess?: FontAccessController
-    ui?: FontPickerUi
-    emptySearchText?: string
-    emptyFontsText?: string
-    emptyFontsHint?: string
-  }>()
+const {
+  listFamilies,
+  localFontAccess,
+  ui,
+  searchPlaceholder,
+  emptySearchText,
+  emptyFontsText,
+  emptyFontsHint,
+  promptText,
+  deniedText,
+  unsupportedText,
+  loadingText,
+  allowLocalFontsText,
+  refreshKey
+} = defineProps<{
+  listFamilies: () => Promise<string[] | FontFamilyOption[]>
+  localFontAccess?: FontAccessController
+  ui?: FontPickerUi
+  searchPlaceholder?: string
+  emptySearchText?: string
+  emptyFontsText?: string
+  emptyFontsHint?: string
+  promptText?: string
+  deniedText?: string
+  unsupportedText?: string
+  loadingText?: string
+  allowLocalFontsText?: string
+  refreshKey?: unknown
+}>()
 
 const modelValue = defineModel<string>({ required: true })
 const emit = defineEmits<{ select: [family: string] }>()
 
 const contentRef = templateRef<HTMLElement>('contentRef')
+const normalizedRefreshKey = computed(() => refreshKey)
 
 function focusSearchInput() {
   nextTick(() => {
@@ -50,6 +71,7 @@ const { families, searchTerm, open, filtered, loading, accessState, requestAcces
   modelValue,
   listFamilies,
   localFontAccess,
+  refreshKey: normalizedRefreshKey,
   onSelect: (family) => emit('select', family)
 })
 
@@ -94,7 +116,7 @@ const selectedDisplayName = computed(
             v-model="searchTerm"
             :display-value="() => ''"
             :class="ui?.search"
-            placeholder="Search fonts…"
+            :placeholder="searchPlaceholder ?? 'Search fonts…'"
             autocomplete="off"
             autocorrect="off"
             autocapitalize="off"
@@ -135,13 +157,13 @@ const selectedDisplayName = computed(
           <div v-else-if="filtered.length === 0" :class="ui?.empty">
             <div>
               <p v-if="accessState === 'prompt'">
-                Allow local font access to browse installed fonts.
+                {{ promptText ?? 'Allow local font access to browse installed fonts.' }}
               </p>
               <p v-else-if="accessState === 'denied'">
-                Local font access is blocked for this site.
+                {{ deniedText ?? 'Local font access is blocked for this site.' }}
               </p>
               <p v-else-if="accessState === 'unsupported'">
-                Local fonts are not available in this browser.
+                {{ unsupportedText ?? 'Local fonts are not available in this browser.' }}
               </p>
               <p v-else>{{ emptyFontsText ?? 'No local fonts available.' }}</p>
               <p v-if="emptyFontsHint" class="mt-1">{{ emptyFontsHint }}</p>
@@ -152,7 +174,7 @@ const selectedDisplayName = computed(
                 :disabled="loading"
                 @click="requestAccess"
               >
-                {{ loading ? 'Loading…' : 'Allow local fonts' }}
+                {{ loading ? (loadingText ?? 'Loading…') : (allowLocalFontsText ?? 'Allow local fonts') }}
               </button>
             </div>
           </div>

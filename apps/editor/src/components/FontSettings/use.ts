@@ -3,19 +3,9 @@ import { computed, ref } from 'vue'
 import type { FontFamilyOption, LocalFontAccessState } from '@open-pencil/core/text'
 import { useI18n } from '@open-pencil/vue'
 
-import {
-  clearDownloadedFontCache,
-  downloadedFontCacheSummary,
-  localFontAccessState,
-  requestLocalFontAccess
-} from '@/app/editor/fonts'
-import type { DownloadedFontCacheSummary } from '@/app/editor/fonts/cache'
-
-type FontCacheSummary = DownloadedFontCacheSummary
+import { localFontAccessState, requestLocalFontAccess } from '@/app/editor/fonts'
 
 export interface FontSettingsActions {
-  clearDownloadedFontCache: () => Promise<void>
-  downloadedFontCacheSummary: () => Promise<FontCacheSummary>
   localFontAccessState: () => LocalFontAccessState
   requestLocalFontAccess: () => Promise<string[] | FontFamilyOption[]>
 }
@@ -23,17 +13,12 @@ export interface FontSettingsActions {
 export type FontSettingsBusyAction = 'access' | 'clear' | 'refresh'
 
 const defaultActions: FontSettingsActions = {
-  clearDownloadedFontCache,
-  downloadedFontCacheSummary,
   localFontAccessState,
   requestLocalFontAccess
 }
 
 export function useFontSettings(actions: FontSettingsActions = defaultActions) {
   const { dialogs } = useI18n()
-  const cacheCount = ref(0)
-  const cacheByteLength = ref(0)
-  const cacheUpdatedAt = ref<number | null>(null)
   const accessState = ref(actions.localFontAccessState())
   const busyAction = ref<FontSettingsBusyAction | null>(null)
   const status = ref('')
@@ -45,27 +30,13 @@ export function useFontSettings(actions: FontSettingsActions = defaultActions) {
     return dialogs.value.notRequested
   })
 
-  const cacheSize = computed(() => {
-    if (cacheByteLength.value === 0) return '0 MB'
-    return `${(cacheByteLength.value / 1024 / 1024).toFixed(1)} MB`
-  })
-
-  const cacheUpdatedLabel = computed(() => {
-    if (cacheUpdatedAt.value === null) return dialogs.value.never
-    return new Date(cacheUpdatedAt.value).toLocaleDateString()
-  })
-
   const canRequestLocalFonts = computed(
     () => accessState.value === 'prompt' || accessState.value === 'denied'
   )
 
-  async function refreshSummary() {
+  async function refreshState() {
     busyAction.value = busyAction.value ?? 'refresh'
     try {
-      const summary = await actions.downloadedFontCacheSummary()
-      cacheCount.value = summary.count
-      cacheByteLength.value = summary.byteLength
-      cacheUpdatedAt.value = summary.updatedAt
       accessState.value = actions.localFontAccessState()
     } finally {
       if (busyAction.value === 'refresh') busyAction.value = null
@@ -87,31 +58,13 @@ export function useFontSettings(actions: FontSettingsActions = defaultActions) {
     }
   }
 
-  async function clearCache() {
-    busyAction.value = 'clear'
-    status.value = ''
-    try {
-      await actions.clearDownloadedFontCache()
-      await refreshSummary()
-      status.value = dialogs.value.downloadedFontCacheCleared
-    } catch {
-      status.value = dialogs.value.downloadedFontCacheClearFailed
-    } finally {
-      busyAction.value = null
-    }
-  }
-
   return {
     accessState,
     accessStateLabel,
     busyAction,
     canRequestLocalFonts,
-    cacheCount,
-    cacheSize,
-    cacheUpdatedLabel,
     status,
-    clearCache,
-    refreshSummary,
+    refreshState,
     requestAccess
   }
 }

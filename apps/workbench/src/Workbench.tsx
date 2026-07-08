@@ -4,7 +4,7 @@ import { useAppMessages, type AppMessage } from "./messages";
 import { updateAppStorageRootSetting } from "./settings/app-settings-storage";
 import { readAppSettings, writeAppSettings } from "./settings/app-settings-storage";
 import type { AppResolvedTheme, AppThemeMode } from "./settings/app-settings-types";
-import { getDesktopRuntime, type RemoveBackgroundDesktopRequest } from "./settings/file-system-provider";
+import { getDesktopRuntime, type ProxyHttpRequest, type RemoveBackgroundDesktopRequest } from "./settings/file-system-provider";
 import { SettingsPage } from "./settings/SettingsPage";
 import { getSystemTheme } from "./settings/theme";
 import { ResourceCenterPage } from "./workspace-shell/ResourceCenterPage";
@@ -33,6 +33,8 @@ const embeddedThemeMessageType = "gaotuya:set-theme";
 const embeddedThemeRequestMessageType = "gaotuya:request-theme-mode";
 const embeddedAppContextMessageType = "gaotuya:app-context";
 const embeddedAppContextRequestMessageType = "gaotuya:request-app-context";
+const embeddedEditorPreferencesMessageType = "gaotuya:editor-preferences";
+const embeddedFontLibraryChangedMessageType = "gaotuya:font-library-changed";
 const embeddedNavigateHomeMessageType = "gaotuya:navigate-home";
 const embeddedOpenDesignFileMessageType = "gaotuya:open-design-file";
 const embeddedCreateBlankDesignFileMessageType = "gaotuya:create-blank-design-file";
@@ -59,6 +61,16 @@ type EditorLaunch = {
   blankFilePath?: string;
 };
 
+type EditorAISettings = {
+  providerID: string;
+  apiKey: string;
+  modelID: string;
+  customBaseURL: string;
+  customModelID: string;
+  customAPIType: "completions" | "responses";
+  maxOutputTokens: number;
+};
+
 type BrowserPluginWindowBridge = {
   kind: "browser";
   child: Window;
@@ -79,6 +91,29 @@ type NativePluginWindowBridge = {
 
 type PluginWindowBridge = BrowserPluginWindowBridge | NativePluginWindowBridge;
 
+function mergeEditorAISettings(
+  current: EditorAISettings,
+  value: unknown,
+): EditorAISettings {
+  const ai = value as Partial<EditorAISettings> | null;
+  if (!ai || typeof ai !== "object") return current;
+  return {
+    providerID: typeof ai.providerID === "string" ? ai.providerID : current.providerID,
+    apiKey: typeof ai.apiKey === "string" ? ai.apiKey : current.apiKey,
+    modelID: typeof ai.modelID === "string" ? ai.modelID : current.modelID,
+    customBaseURL: typeof ai.customBaseURL === "string" ? ai.customBaseURL : current.customBaseURL,
+    customModelID: typeof ai.customModelID === "string" ? ai.customModelID : current.customModelID,
+    customAPIType:
+      ai.customAPIType === "completions" || ai.customAPIType === "responses"
+        ? ai.customAPIType
+        : current.customAPIType,
+    maxOutputTokens:
+      typeof ai.maxOutputTokens === "number" && Number.isFinite(ai.maxOutputTokens)
+        ? Math.max(1024, Math.min(128000, Math.round(ai.maxOutputTokens)))
+        : current.maxOutputTokens,
+  };
+}
+
 const navItems = [
   { key: "home", label: "工作台", icon: WorkspaceHomeIcon },
   { key: "ai-studio", label: "AI Studio", icon: WorkspaceAiStudioIcon },
@@ -90,9 +125,11 @@ export function Workbench() {
   const [page, setPage] = useState<WorkspacePageKey>(initialEditorLaunch ? "editor" : "home");
   const [searchValue, setSearchValue] = useState("");
   const [settings, setSettings] = useState(() => readAppSettings());
+  const [fontLibraryVersion, setFontLibraryVersion] = useState(0);
   const settingsRef = useRef(settings);
   const [systemTheme, setSystemTheme] = useState(() => getSystemTheme("light"));
   const [editorLaunch, setEditorLaunch] = useState<EditorLaunch | null>(initialEditorLaunch);
+  const [editorMounted, setEditorMounted] = useState(Boolean(initialEditorLaunch));
   const [designProjects, setDesignProjects] = useState<DesignProjectSummary[]>([]);
   const [designProjectsLoading, setDesignProjectsLoading] = useState(false);
   const [designProjectBusyAction, setDesignProjectBusyAction] = useState<"new" | "open" | "refresh" | "delete" | undefined>();
@@ -155,7 +192,7 @@ export function Workbench() {
       const { id, method, payload } = event.data as {
         id?: string;
         method?: string;
-        payload?: { kind?: string; detail?: Record<string, unknown>; path?: string; bytes?: ArrayBuffer; pluginId?: string; relativePath?: string } | RemoveBackgroundDesktopRequest;
+        payload?: { kind?: string; detail?: Record<string, unknown>; path?: string; bytes?: ArrayBuffer; pluginId?: string; relativePath?: string; family?: string; style?: string } | RemoveBackgroundDesktopRequest;
       };
       if (!id) return;
       try {
@@ -202,6 +239,12 @@ export function Workbench() {
           event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true }, { targetOrigin: event.origin });
           return;
         }
+        if (method === "proxyHttpRequest") {
+          const result = await getDesktopRuntime()?.proxyHttpRequest?.(payload as ProxyHttpRequest);
+          if (!result) throw new Error("工作台未提供桌面 HTTP 代理。");
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: event.origin, transfer: [result.body] });
+          return;
+        }
         if (method === "listDesignProjects") {
           const result = await getDesktopRuntime()?.listDesignProjects?.();
           event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: result ?? [] }, { targetOrigin: event.origin });
@@ -235,6 +278,19 @@ export function Workbench() {
           if (!bridgePayload?.relativePath) throw new Error("读取 Logo 缺少 relativePath。");
           const result = await getDesktopRuntime()?.readLocalLogoAsset?.(bridgePayload.relativePath);
           if (!result) throw new Error("读取 Logo 文件失败。");
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: event.origin, transfer: [result] });
+          return;
+        }
+        if (method === "listSystemFonts") {
+          const result = await getDesktopRuntime()?.listSystemFonts?.();
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: result ?? [] }, { targetOrigin: event.origin });
+          return;
+        }
+        if (method === "loadSystemFont") {
+          const bridgePayload = payload as { family?: string; style?: string } | undefined;
+          if (!bridgePayload?.family) throw new Error("加载系统字体缺少 family。");
+          const result = await getDesktopRuntime()?.loadSystemFont?.(bridgePayload.family, bridgePayload.style || "Regular");
+          if (!result) throw new Error("加载系统字体失败。");
           event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: event.origin, transfer: [result] });
           return;
         }
@@ -321,9 +377,46 @@ export function Workbench() {
           logo: {
             bridgeLogoDataUrl: currentSettings.logo.bridgeLogoDataUrl,
           },
+          editor: {
+            autosaveEnabled: currentSettings.editor.autosaveEnabled,
+            ai: currentSettings.editor.ai,
+          },
         },
         { targetOrigin: event.origin },
       );
+    };
+    const handleEmbeddedEditorPreferences = (event: MessageEvent) => {
+      if (event.origin !== trustedEditorOrigin || event.data?.type !== embeddedEditorPreferencesMessageType) return;
+      const autosaveEnabled = event.data?.editor?.autosaveEnabled;
+      const aiSettings = event.data?.editor?.ai;
+      if (typeof autosaveEnabled !== "boolean" && !aiSettings) return;
+      setSettings((current) => {
+        const nextAutosaveEnabled =
+          typeof autosaveEnabled === "boolean" ? autosaveEnabled : current.editor.autosaveEnabled;
+        const nextAI = mergeEditorAISettings(current.editor.ai, aiSettings);
+        if (
+          current.editor.autosaveEnabled === nextAutosaveEnabled &&
+          current.editor.ai.providerID === nextAI.providerID &&
+          current.editor.ai.apiKey === nextAI.apiKey &&
+          current.editor.ai.modelID === nextAI.modelID &&
+          current.editor.ai.customBaseURL === nextAI.customBaseURL &&
+          current.editor.ai.customModelID === nextAI.customModelID &&
+          current.editor.ai.customAPIType === nextAI.customAPIType &&
+          current.editor.ai.maxOutputTokens === nextAI.maxOutputTokens
+        ) {
+          return current;
+        }
+        const next = {
+          ...current,
+          editor: {
+            ...current.editor,
+            autosaveEnabled: nextAutosaveEnabled,
+            ai: nextAI,
+          },
+        };
+        writeAppSettings(next);
+        return next;
+      });
     };
     const handleAiTaskMessage = (event: MessageEvent) => {
       if (!isTrustedDesktopRuntimeOrigin(event.origin)) return;
@@ -561,6 +654,7 @@ export function Workbench() {
     window.addEventListener("message", handleEmbeddedNavigation);
     window.addEventListener("message", handleEmbeddedThemeRequest);
     window.addEventListener("message", handleEmbeddedAppContextRequest);
+    window.addEventListener("message", handleEmbeddedEditorPreferences);
     window.addEventListener("message", handleAiTaskMessage);
     window.addEventListener("message", handlePluginWindowMessage);
     let nativePluginUnlisten: UnlistenFn | undefined;
@@ -577,6 +671,7 @@ export function Workbench() {
       window.removeEventListener("message", handleEmbeddedNavigation);
       window.removeEventListener("message", handleEmbeddedThemeRequest);
       window.removeEventListener("message", handleEmbeddedAppContextRequest);
+      window.removeEventListener("message", handleEmbeddedEditorPreferences);
       window.removeEventListener("message", handleAiTaskMessage);
       window.removeEventListener("message", handlePluginWindowMessage);
       nativePluginUnlisten?.();
@@ -597,6 +692,10 @@ export function Workbench() {
 
   useEffect(() => {
     if (page === "ai-studio") setAiStudioMounted(true);
+  }, [page]);
+
+  useEffect(() => {
+    if (page === "editor") setEditorMounted(true);
   }, [page]);
 
   const openEditor = async () => {
@@ -621,7 +720,7 @@ export function Workbench() {
   };
 
   useEffect(() => {
-    if (page !== "editor" || editorLaunch) return;
+    if ((page !== "editor" && page !== "home") || editorLaunch) return;
     void refreshDesignProjects();
   }, [editorLaunch, page]);
 
@@ -632,6 +731,7 @@ export function Workbench() {
     }
     const launch = { nonce: Date.now(), filePath };
     writeEditorLaunchIntent(launch);
+    setEditorMounted(true);
     setEditorLaunch(launch);
     setPage("editor");
   };
@@ -697,43 +797,6 @@ export function Workbench() {
 
   const renderPage = () => {
     if (page === "editor") {
-      if (editorLaunch) {
-        return (
-          <EmbeddedAppPage
-            key={`editor-${editorLaunch.nonce}`}
-            appKey="editor"
-            title="开始设计"
-            url={editorUrl}
-            active={editorCanvasOpen}
-            themeMode={settings.themeMode}
-            resolvedTheme={resolvedTheme}
-            profile={settings.profile}
-            logo={settings.logo}
-            openFilePath={editorLaunch.filePath}
-            blankFilePath={editorLaunch.blankFilePath}
-            onBlankFileCreated={(path) => {
-              const launch = { nonce: editorLaunch.nonce, filePath: path };
-              writeEditorLaunchIntent(launch);
-              setEditorLaunch(launch);
-              touchRecentDesignHistory(
-                {
-                  documentId: `file:${path}`,
-                  name: path.split(/[\\/]/).pop()?.replace(/\.fig$/i, "") || "未命名设计",
-                  updatedAt: new Date().toISOString(),
-                  boardCount: 0,
-                  assetCount: 0,
-                  folderName: path,
-                  documentRelativePath: path,
-                  absolutePath: path,
-                  previewRelativePath: undefined,
-                },
-                setRecentDesignHistory,
-              );
-              void refreshDesignProjects();
-            }}
-          />
-        );
-      }
       return (
         <DesignProjectsPage
           projects={designProjects}
@@ -752,7 +815,12 @@ export function Workbench() {
     }
 
     if (page === "resources") {
-      return <ResourceCenterPage searchValue={searchValue} />;
+      return (
+        <ResourceCenterPage
+          searchValue={searchValue}
+          onFontLibraryChanged={() => setFontLibraryVersion((version) => version + 1)}
+        />
+      );
     }
 
     if (page === "settings") {
@@ -771,9 +839,8 @@ export function Workbench() {
         onOpenAiStudio={() => setPage("ai-studio")}
         onOpenResources={() => setPage("resources")}
         onOpenEditor={() => void openEditor()}
-        onOpenRecentDesign={() => void openEditor()}
-        recentDesignHistory={[]}
         searchValue={searchValue}
+        designProjects={designProjects}
       />
     );
   };
@@ -885,10 +952,48 @@ export function Workbench() {
             </header>
           ) : null}
 
-          {page !== "ai-studio" ? <div className={pageHostClassName}>{renderPage()}</div> : null}
+          {page !== "ai-studio" && !editorCanvasOpen ? <div className={pageHostClassName}>{renderPage()}</div> : null}
+          {editorMounted ? (
+            <section className={editorCanvasOpen ? "gtw-editor-route gtw-editor-route--active" : "gtw-editor-route gtw-editor-route--standby"} aria-hidden={!editorCanvasOpen}>
+              <EmbeddedAppPage
+                appKey="editor"
+                title="开始设计"
+                url={editorUrl}
+                active={editorCanvasOpen}
+                themeMode={settings.themeMode}
+                resolvedTheme={resolvedTheme}
+                profile={settings.profile}
+                logo={settings.logo}
+                editorPreferences={settings.editor}
+                fontLibraryVersion={fontLibraryVersion}
+                openFilePath={editorLaunch?.filePath}
+                blankFilePath={editorLaunch?.blankFilePath}
+                launchNonce={editorLaunch?.nonce}
+                onBlankFileCreated={(path) => {
+                  const launch = { nonce: editorLaunch?.nonce ?? Date.now(), filePath: path };
+                  setEditorLaunch(launch);
+                  touchRecentDesignHistory(
+                    {
+                      documentId: `file:${path}`,
+                      name: path.split(/[\\/]/).pop()?.replace(/\.fig$/i, "") || "未命名设计",
+                      updatedAt: new Date().toISOString(),
+                      boardCount: 0,
+                      assetCount: 0,
+                      folderName: path,
+                      documentRelativePath: path,
+                      absolutePath: path,
+                      previewRelativePath: undefined,
+                    },
+                    setRecentDesignHistory,
+                  );
+                  void refreshDesignProjects();
+                }}
+              />
+            </section>
+          ) : null}
           {aiStudioMounted ? (
             <section className={page === "ai-studio" ? "gtw-ai-studio-route gtw-ai-studio-route--active" : "gtw-ai-studio-route gtw-ai-studio-route--standby"} aria-hidden={page !== "ai-studio"}>
-              <EmbeddedAppPage key="ai-studio" appKey="ai-studio" title="AI Studio" url={aiStudioUrl} active={page === "ai-studio"} themeMode={settings.themeMode} resolvedTheme={resolvedTheme} profile={settings.profile} logo={settings.logo} />
+              <EmbeddedAppPage key="ai-studio" appKey="ai-studio" title="AI Studio" url={aiStudioUrl} active={page === "ai-studio"} themeMode={settings.themeMode} resolvedTheme={resolvedTheme} profile={settings.profile} logo={settings.logo} editorPreferences={settings.editor} />
             </section>
           ) : null}
         </section>
@@ -986,8 +1091,10 @@ function readEditorLaunchIntent(): EditorLaunch | null {
       window.localStorage.getItem(editorLaunchStorageKey) ??
       window.sessionStorage.getItem(editorLaunchStorageKey);
     if (!raw) return null;
+    clearEditorLaunchIntent();
     return normalizeEditorLaunch(JSON.parse(raw));
   } catch {
+    clearEditorLaunchIntent();
     return null;
   }
 }
@@ -1258,8 +1365,11 @@ function EmbeddedAppPage({
   resolvedTheme,
   profile,
   logo,
+  editorPreferences,
+  fontLibraryVersion,
   openFilePath,
   blankFilePath,
+  launchNonce,
   onBlankFileCreated,
 }: {
   appKey: "ai-studio" | "editor";
@@ -1275,8 +1385,14 @@ function EmbeddedAppPage({
   logo: {
     bridgeLogoDataUrl: string;
   };
+  editorPreferences: {
+    autosaveEnabled: boolean;
+    ai: EditorAISettings;
+  };
+  fontLibraryVersion?: number;
   openFilePath?: string;
   blankFilePath?: string;
+  launchNonce?: number;
   onBlankFileCreated?(path: string): void;
 }) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -1307,6 +1423,10 @@ function EmbeddedAppPage({
         logo: {
           bridgeLogoDataUrl: logo.bridgeLogoDataUrl,
         },
+        editor: {
+          autosaveEnabled: editorPreferences.autosaveEnabled,
+          ai: editorPreferences.ai,
+        },
       },
       targetOrigin,
     );
@@ -1334,17 +1454,32 @@ function EmbeddedAppPage({
     );
   };
 
+  const syncFontLibraryToEmbeddedEditor = () => {
+    if (!iframeLoaded || appKey !== "editor" || !fontLibraryVersion) return;
+    iframeRef.current?.contentWindow?.postMessage(
+      {
+        type: embeddedFontLibraryChangedMessageType,
+        version: fontLibraryVersion,
+      },
+      targetOrigin,
+    );
+  };
+
   useEffect(() => {
     syncThemeToEmbeddedApp();
-  }, [active, appKey, iframeLoadVersion, logo.bridgeLogoDataUrl, profile.avatarDataUrl, profile.fullName, resolvedTheme, themeMode]);
+  }, [active, appKey, editorPreferences.ai, editorPreferences.autosaveEnabled, iframeLoadVersion, logo.bridgeLogoDataUrl, profile.avatarDataUrl, profile.fullName, resolvedTheme, themeMode]);
+
+  useEffect(() => {
+    syncFontLibraryToEmbeddedEditor();
+  }, [appKey, fontLibraryVersion, iframeLoadVersion]);
 
   useEffect(() => {
     openDesignFileInEmbeddedApp();
-  }, [iframeLoadVersion, openFilePath]);
+  }, [iframeLoadVersion, launchNonce, openFilePath]);
 
   useEffect(() => {
     createBlankDesignFileInEmbeddedApp();
-  }, [blankFilePath, iframeLoadVersion]);
+  }, [blankFilePath, iframeLoadVersion, launchNonce]);
 
   useEffect(() => {
     if (!onBlankFileCreated) return;

@@ -10,6 +10,7 @@ import { useSceneComputed } from '#vue/internal/scene-computed/use'
 import { useNodeFontStatus } from '#vue/shared/font-status/use'
 
 type TextAlign = 'LEFT' | 'CENTER' | 'RIGHT'
+type TextAlignVertical = SceneNode['textAlignVertical']
 type TextDirection = SceneNode['textDirection']
 
 export const TYPOGRAPHY_WEIGHTS = Object.entries(FONT_WEIGHT_NAMES).map(([value, label]) => ({
@@ -91,6 +92,15 @@ export function createTypographyActions({
     )
   }
 
+  function setVerticalAlign(align: TextAlignVertical) {
+    if (!node.value) return
+    editor.updateNodeWithUndo(
+      node.value.id,
+      { textAlignVertical: align },
+      'Change vertical text alignment'
+    )
+  }
+
   function setDirection(direction: TextDirection) {
     if (!node.value) return
     editor.updateNodeWithUndo(node.value.id, { textDirection: direction }, 'Change text direction')
@@ -147,6 +157,7 @@ export function createTypographyActions({
     setFamily,
     setWeight,
     setAlign,
+    setVerticalAlign,
     setDirection,
     toggleBold,
     toggleItalic,

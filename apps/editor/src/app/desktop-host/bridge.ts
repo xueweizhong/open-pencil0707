@@ -1,17 +1,19 @@
 import { randomHex } from '@open-pencil/core/random'
-import { IS_BROWSER } from '@open-pencil/core/constants'
 
 type DesktopHostMethod =
   | 'chooseDesignSavePath'
   | 'chooseDesignOpenPath'
   | 'readAbsoluteFile'
   | 'writeAbsoluteFile'
+  | 'proxyHttpRequest'
   | 'listDesignProjects'
   | 'listPlugins'
   | 'readPluginFile'
   | 'revealPluginDirectory'
   | 'listLocalLogoAssets'
   | 'readLocalLogoAsset'
+  | 'listSystemFonts'
+  | 'loadSystemFont'
 
 type DesktopHostResponse<T> =
   | { type?: unknown; id?: unknown; ok: true; result?: T }
@@ -22,7 +24,7 @@ const RESPONSE_TYPE = 'gtw-desktop-runtime-response'
 const timeoutMs = 60_000
 
 export function hasDesktopHostBridge(): boolean {
-  return IS_BROWSER && window.parent !== window
+  return 'window' in globalThis && window.parent !== window
 }
 
 export function requestDesktopHost<T>(

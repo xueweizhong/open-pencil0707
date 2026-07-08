@@ -81,7 +81,7 @@ Comparaison fonctionnalité par fonctionnalité des capacités de Figma Design a
 |---------------|--------|-------|
 | Outil texte et édition en ligne | ✅ | Édition native sur canevas, textarea phantom, style runs (<kbd>⌘</kbd><kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>, bouton S) |
 | Rendu de texte (Paragraph API) | ✅ | CanvasKit Paragraph pour le façonnage, les sauts de ligne, les métriques |
-| Chargement de polices (polices système) | ✅ | Inter par défaut, font-kit dans Tauri avec cache OnceLock, queryLocalFonts dans le navigateur |
+| Chargement de polices (polices système) | ✅ | System UI par défaut, font-kit dans Tauri avec cache OnceLock, préchargement au démarrage, index de polices WebDAV, queryLocalFonts dans le navigateur |
 | Famille et graisse de police | ✅ | FontPicker avec défilement virtuel, recherche, aperçu CSS |
 | Taille de police et interligne | ✅ | Éditable dans la section typographie |
 | Alignement du texte | 🟡 | Alignement de base ; Figma a l'alignement vertical et les modes auto-largeur/hauteur |

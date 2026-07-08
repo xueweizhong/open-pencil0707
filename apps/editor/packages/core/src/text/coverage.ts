@@ -54,8 +54,8 @@ function styleForCharacter(node: SceneNode, index: number): { family: string; st
 }
 
 /**
- * Returns true only when a loaded, parseable primary font is known to miss a script glyph.
- * Unknown coverage is treated as renderable so we do not degrade fonts CanvasKit may handle.
+ * Returns true unless a loaded, parseable primary font is known to cover a script glyph.
+ * Unknown coverage must request fallback; otherwise CanvasKit can render tofu boxes.
  */
 export function textNeedsFallbackScript(node: SceneNode, script: FontFallbackScript): boolean {
   if (node.type !== 'TEXT' || !node.text) return false
@@ -65,7 +65,7 @@ export function textNeedsFallbackScript(node: SceneNode, script: FontFallbackScr
     const char = node.text[index]
     if (!char || !regex.test(char)) continue
     const { family, style } = styleForCharacter(node, index)
-    if (fontGlyphCoverageSync(family, style, char) === 'missing') return true
+    if (fontGlyphCoverageSync(family, style, char) !== 'has') return true
   }
 
   return false
@@ -81,7 +81,7 @@ export function textNeededFallbackScripts(node: SceneNode): FontFallbackScript[]
     const char = node.text[index]
     if (!char || !CJK_CHAR_RE.test(char)) continue
     const { family, style } = styleForCharacter(node, index)
-    if (fontGlyphCoverageSync(family, style, char) !== 'missing') continue
+    if (fontGlyphCoverageSync(family, style, char) === 'has') continue
 
     if (CJK_IDEOGRAPH_CHAR_RE.test(char)) {
       missingIdeograph = true

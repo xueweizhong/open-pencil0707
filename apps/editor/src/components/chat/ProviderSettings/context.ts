@@ -33,6 +33,7 @@ function createProviderSettingsContext() {
   const hasExistingUnsplashKey = ref(!!unsplashAccessKey.value)
   const connectionTestStatus = ref<'idle' | 'testing' | 'success' | 'error'>('idle')
   const connectionTestReason = ref<ProviderConnectionTestFailureReason | null>(null)
+  const connectionTestDetail = ref<string | null>(null)
 
   const effectiveAPIKey = computed(() => keyInput.value.trim() || apiKey.value)
   const canTestConnection = computed(() => {
@@ -46,6 +47,7 @@ function createProviderSettingsContext() {
   function resetConnectionTest() {
     connectionTestStatus.value = 'idle'
     connectionTestReason.value = null
+    connectionTestDetail.value = null
   }
 
   watch(providerID, () => {
@@ -109,6 +111,7 @@ function createProviderSettingsContext() {
     if (connectionTestStatus.value === 'testing') return
     connectionTestStatus.value = 'testing'
     connectionTestReason.value = null
+    connectionTestDetail.value = null
 
     const result = await testProviderConnection({
       providerID: providerID.value,
@@ -126,11 +129,13 @@ function createProviderSettingsContext() {
     if (result.ok) {
       connectionTestStatus.value = 'success'
       connectionTestReason.value = null
+      connectionTestDetail.value = null
       return
     }
 
     connectionTestStatus.value = 'error'
     connectionTestReason.value = result.reason
+    connectionTestDetail.value = result.detail
   }
 
   return {
@@ -155,6 +160,7 @@ function createProviderSettingsContext() {
     hasExistingUnsplashKey,
     connectionTestStatus,
     connectionTestReason,
+    connectionTestDetail,
     canTestConnection,
     save,
     clearKey,

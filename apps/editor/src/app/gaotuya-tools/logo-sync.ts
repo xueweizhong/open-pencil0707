@@ -60,6 +60,31 @@ export function applyLogoImageToNamedLinkedLogos(
   return changedIds
 }
 
+export function applyLogoImageToLinkedLogos(
+  graph: SceneGraph,
+  payload: LogoImageSyncPayload
+): string[] {
+  const changedIds: string[] = []
+
+  for (const node of graph.getAllNodes()) {
+    const data = readLogoData(node)
+    if (!data?.linkedByName) continue
+
+    graph.updateNode(node.id, {
+      fills: [logoFillForNode(payload.fill, data)],
+      pluginData: upsertGaotuyaPluginData(node.pluginData, GAOTUYA_LOGO_KEY, {
+        ...data,
+        fit: 'contain',
+        asset: payload.asset,
+        librarySource: payload.librarySource
+      })
+    })
+    changedIds.push(node.id)
+  }
+
+  return changedIds
+}
+
 export function applyLogoImageToNamedLinkedLogosWithUndo(
   store: EditorStore,
   sourceNodeId: string,
@@ -68,6 +93,24 @@ export function applyLogoImageToNamedLinkedLogosWithUndo(
 ): string[] {
   const before = store.snapshotPage()
   const changedIds = applyLogoImageToNamedLinkedLogos(store.graph, sourceNodeId, payload)
+  if (changedIds.length === 0) return changedIds
+  const after = store.snapshotPage()
+  store.pushUndoEntry({
+    label,
+    forward: () => store.restorePageFromSnapshot(after),
+    inverse: () => store.restorePageFromSnapshot(before)
+  })
+  store.requestRender()
+  return changedIds
+}
+
+export function applyLogoImageToLinkedLogosWithUndo(
+  store: EditorStore,
+  payload: LogoImageSyncPayload,
+  label = 'Update logo image'
+): string[] {
+  const before = store.snapshotPage()
+  const changedIds = applyLogoImageToLinkedLogos(store.graph, payload)
   if (changedIds.length === 0) return changedIds
   const after = store.snapshotPage()
   store.pushUndoEntry({

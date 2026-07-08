@@ -2,6 +2,12 @@ import { computed, ref } from 'vue'
 
 import { getActiveEditorStoreOrNull } from '@/app/editor/active-store'
 import {
+  applyHostAISettings,
+  hasUserAISettings,
+  notifyHostAISettings
+} from '@/app/ai/chat/storage'
+import { saveAutosaveEnabledSetting } from '@/app/editor/session/autosave-storage'
+import {
   prepareGaotuyaBridgeLogoDataUrl,
   setGaotuyaBridgeLogoDataUrl
 } from '@/app/gaotuya-tools/render'
@@ -21,6 +27,17 @@ type HostLogo = {
   bridgeLogoDataUrl: string
 }
 
+type HostEditorPreferences = {
+  autosaveEnabled: boolean | null
+  ai: unknown
+}
+
+type AutosavePreferenceTarget = {
+  state: {
+    autosaveEnabled: boolean
+  }
+}
+
 type HostAppContextMessage = {
   type?: unknown
   profile?: {
@@ -29,6 +46,10 @@ type HostAppContextMessage = {
   }
   logo?: {
     bridgeLogoDataUrl?: unknown
+  }
+  editor?: {
+    autosaveEnabled?: unknown
+    ai?: unknown
   }
 }
 
@@ -39,10 +60,16 @@ const hostProfile = ref<HostProfile>({
 const hostLogo = ref<HostLogo>({
   bridgeLogoDataUrl: ''
 })
+const hostEditorPreferences = ref<HostEditorPreferences>({
+  autosaveEnabled: null,
+  ai: undefined
+})
 let initialized = false
 let logoContextVersion = 0
 
-function normalizeHostAppContext(data: unknown): { profile: HostProfile; logo: HostLogo } | null {
+function normalizeHostAppContext(
+  data: unknown
+): { profile: HostProfile; logo: HostLogo; editor: HostEditorPreferences } | null {
   const message = data as HostAppContextMessage | null
   if (!message || message.type !== HOST_APP_CONTEXT_MESSAGE_TYPE) return null
   const profile = message.profile
@@ -56,8 +83,63 @@ function normalizeHostAppContext(data: unknown): { profile: HostProfile; logo: H
     logo: {
       bridgeLogoDataUrl:
         typeof message.logo?.bridgeLogoDataUrl === 'string' ? message.logo.bridgeLogoDataUrl : ''
+    },
+    editor: {
+      autosaveEnabled:
+        typeof message.editor?.autosaveEnabled === 'boolean'
+          ? message.editor.autosaveEnabled
+          : null,
+      ai: message.editor?.ai
     }
   }
+}
+
+function applyHostEditorPreferences(preferences: HostEditorPreferences): void {
+  if (preferences.autosaveEnabled === null) return
+  saveAutosaveEnabledSetting(preferences.autosaveEnabled)
+  const store = getActiveEditorStoreOrNull()
+  if (!store) return
+  store.state.autosaveEnabled = preferences.autosaveEnabled
+}
+
+function hasHostAISettings(value: unknown): boolean {
+  const settings = value as
+    | {
+        providerID?: unknown
+        apiKey?: unknown
+        modelID?: unknown
+        customBaseURL?: unknown
+        customModelID?: unknown
+        customAPIType?: unknown
+        maxOutputTokens?: unknown
+      }
+    | null
+  if (!settings || typeof settings !== 'object') return false
+  return (
+    (typeof settings.apiKey === 'string' && settings.apiKey.length > 0) ||
+    (typeof settings.customBaseURL === 'string' && settings.customBaseURL.length > 0) ||
+    (typeof settings.customModelID === 'string' && settings.customModelID.length > 0) ||
+    (typeof settings.providerID === 'string' && settings.providerID !== 'openrouter') ||
+    (typeof settings.modelID === 'string' && settings.modelID !== 'anthropic/claude-sonnet-4.6') ||
+    settings.customAPIType === 'responses' ||
+    (typeof settings.maxOutputTokens === 'number' &&
+      Number.isFinite(settings.maxOutputTokens) &&
+      settings.maxOutputTokens !== 16384)
+  )
+}
+
+function syncHostAISettings(preferences: HostEditorPreferences): void {
+  if (hasHostAISettings(preferences.ai)) {
+    applyHostAISettings(preferences.ai)
+    return
+  }
+  if (hasUserAISettings()) notifyHostAISettings()
+}
+
+export function syncHostEditorPreferencesToStore(store: AutosavePreferenceTarget): void {
+  const autosaveEnabled = hostEditorPreferences.value.autosaveEnabled
+  if (autosaveEnabled === null) return
+  store.state.autosaveEnabled = autosaveEnabled
 }
 
 function ensureHostProfileListener() {
@@ -68,6 +150,9 @@ function ensureHostProfileListener() {
     if (!nextContext) return
     hostProfile.value = nextContext.profile
     hostLogo.value = nextContext.logo
+    hostEditorPreferences.value = nextContext.editor
+    applyHostEditorPreferences(nextContext.editor)
+    syncHostAISettings(nextContext.editor)
     const version = ++logoContextVersion
     void prepareGaotuyaBridgeLogoDataUrl(nextContext.logo.bridgeLogoDataUrl)
       .then((preparedDataUrl) => {

@@ -81,6 +81,50 @@ test('bold button toggles fontWeight to 700 then back to 400', async () => {
   canvas.assertNoErrors()
 })
 
+test('vertical alignment buttons update textAlignVertical', async () => {
+  await canvas.pressKey('Escape')
+  await canvas.waitForRender()
+  await canvas.click(275, 215)
+  await canvas.waitForRender()
+
+  const nodeId = expectDefined(await getSelectedNode(page), 'selected text node').id
+  await page.evaluate(async (id: string) => {
+    const store = window.openPencil?.getStore?.()
+    if (!store) throw new Error('OpenPencil store not initialized')
+    store.updateNodeWithUndo(id, { height: 100, textAlignVertical: 'TOP' }, 'reset')
+    store.state.sceneVersion++
+    await new Promise(requestAnimationFrame)
+  }, nodeId)
+  await canvas.waitForRender()
+
+  await expect(page.getByTestId('typography-align-top')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('typography-align-middle')).toHaveAttribute(
+    'aria-pressed',
+    'false'
+  )
+  await expect(page.getByTestId('typography-align-bottom')).toHaveAttribute(
+    'aria-pressed',
+    'false'
+  )
+
+  await page.getByTestId('typography-align-middle').click()
+  await canvas.waitForRender()
+  expect((await getNodeById(page, nodeId))?.textAlignVertical).toBe('CENTER')
+  await expect(page.getByTestId('typography-align-middle')).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  )
+
+  await page.getByTestId('typography-align-bottom').click()
+  await canvas.waitForRender()
+  expect((await getNodeById(page, nodeId))?.textAlignVertical).toBe('BOTTOM')
+  await expect(page.getByTestId('typography-align-bottom')).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  )
+  canvas.assertNoErrors()
+})
+
 test('Cmd+I toggles italic', async () => {
   await canvas.click(275, 215)
   await canvas.waitForRender()

@@ -508,6 +508,9 @@ pub async fn download_remote_library_file(
             style: None,
         }),
     )?;
+    if kind == RemoteLibraryKind::Font {
+        crate::fonts::clear_font_runtime_cache();
+    }
     Ok(RemoteLibraryDownloadResult {
         kind,
         relative_path,
@@ -583,6 +586,9 @@ pub async fn download_remote_template_package(
                 return Err(format!("模板包校验失败：{}", template.name));
             }
         }
+        if is_design_file_package_path(package_path) {
+            return write_design_template_file(&app, &template, package_path, &package_bytes);
+        }
         return write_template_package(
             &app,
             &template,
@@ -592,6 +598,39 @@ pub async fn download_remote_template_package(
         );
     }
     download_legacy_template_files(&app, &config, &template, &remote_dir_path).await
+}
+
+fn is_design_file_package_path(package_path: &str) -> bool {
+    package_path
+        .rsplit('.')
+        .next()
+        .map(|extension| extension.eq_ignore_ascii_case("fig") || extension.eq_ignore_ascii_case("pen"))
+        .unwrap_or(false)
+}
+
+fn write_design_template_file(
+    app: &tauri::AppHandle,
+    template: &RemoteTemplate,
+    package_path: &str,
+    package_bytes: &[u8],
+) -> Result<RemoteTemplateDownloadResult, String> {
+    let design_root = configured_directory(app, DirectoryKey::DesignFiles)?;
+    let extension = Path::new(package_path)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or("fig");
+    let local_relative_path = format!("online/{}.{}", template.id, extension);
+    let output_path = resolve_inside_directory(&design_root, &local_relative_path)?;
+    if let Some(parent) = output_path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("创建模板文件目录失败：{e}"))?;
+    }
+    fs::write(output_path, package_bytes).map_err(|e| format!("写入模板文件失败：{e}"))?;
+    Ok(RemoteTemplateDownloadResult {
+        template_id: template.id.clone(),
+        local_relative_path,
+        bytes: package_bytes.len(),
+        file_count: 1,
+    })
 }
 
 async fn download_legacy_template_files(

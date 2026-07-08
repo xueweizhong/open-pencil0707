@@ -1,5 +1,12 @@
 import type { Fill, Stroke } from '@open-pencil/scene-graph'
+import { DEFAULT_FONT_FAMILY as SCENE_DEFAULT_FONT_FAMILY } from '@open-pencil/scene-graph/constants'
 import type { Color } from '@open-pencil/scene-graph/primitives'
+
+export {
+  getDefaultFontFamily,
+  SYSTEM_FONT_FAMILY_BY_PLATFORM,
+  type FontPlatform
+} from '@open-pencil/scene-graph/constants'
 
 export const IS_BROWSER = typeof window !== 'undefined'
 export const IS_TAURI = IS_BROWSER && '__TAURI_INTERNALS__' in window
@@ -62,7 +69,7 @@ export const PEN_CLOSE_RADIUS_BOOST = 2
 export const PEN_PATH_STROKE_WIDTH = 2
 export const PARENT_OUTLINE_ALPHA = 0.5
 export const PARENT_OUTLINE_DASH = 4
-export const DEFAULT_FONT_FAMILY = 'Inter'
+export const DEFAULT_FONT_FAMILY = SCENE_DEFAULT_FONT_FAMILY
 export const DEFAULT_FONT_SIZE = 14
 export const DEFAULT_STROKE_MITER_LIMIT = 4
 export const LABEL_FONT_SIZE = 11

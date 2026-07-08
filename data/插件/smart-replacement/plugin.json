@@ -1,0 +1,26 @@
+{
+  "id": "smart-replacement",
+  "name": "智能替换",
+  "version": "0.1.0",
+  "description": "识别当前画布中的文本、Logo、二维码字段，并通过表格快速替换。",
+  "entry": {
+    "main": "dist/index.html"
+  },
+  "ui": {
+    "kind": "window",
+    "window": {
+      "width": 1280,
+      "height": 860,
+      "resizable": true
+    }
+  },
+  "capabilities": [
+    "document.read",
+    "document.write",
+    "document.replacementFields",
+    "templates.read",
+    "logoLibrary.read",
+    "assets.read",
+    "notifications.show"
+  ]
+}

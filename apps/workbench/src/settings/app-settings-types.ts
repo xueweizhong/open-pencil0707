@@ -30,6 +30,18 @@ export interface AppSettings {
   themeMode: AppThemeMode;
   closeWindowBehavior: CloseWindowBehavior;
   uiScalePercent: number;
+  editor: {
+    autosaveEnabled: boolean;
+    ai: {
+      providerID: string;
+      apiKey: string;
+      modelID: string;
+      customBaseURL: string;
+      customModelID: string;
+      customAPIType: 'completions' | 'responses';
+      maxOutputTokens: number;
+    };
+  };
   profile: {
     avatarDataUrl: string;
     fullName: string;
@@ -109,6 +121,18 @@ export function createDefaultAppSettings(themeMode: AppThemeMode = 'auto'): AppS
     themeMode,
     closeWindowBehavior: 'hideToTray',
     uiScalePercent: 100,
+    editor: {
+      autosaveEnabled: false,
+      ai: {
+        providerID: 'openrouter',
+        apiKey: '',
+        modelID: 'anthropic/claude-sonnet-4.6',
+        customBaseURL: '',
+        customModelID: '',
+        customAPIType: 'completions',
+        maxOutputTokens: 16384,
+      },
+    },
     profile: {
       avatarDataUrl: '',
       fullName: '搞图鸭',

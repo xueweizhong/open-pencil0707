@@ -26,17 +26,22 @@ export function createPageActions(ctx: EditorContext) {
 
     const populated = populateLazyFigImportRoots(ctx.graph, [pageId])
 
+    if (ctx.getRenderer() || populated) {
+      computeAllLayouts(ctx.graph, pageId)
+    }
+    ctx.requestRender()
+
     const toLoad = fontManager.collectFontKeys(
       ctx.graph,
       ctx.graph.getChildren(pageId).map((n) => n.id)
     )
     if (toLoad.length > 0) {
-      await Promise.all(toLoad.map(([family, style]) => ctx.loadFont(family, style)))
+      void Promise.all(toLoad.map(([family, style]) => ctx.loadFont(family, style))).then(() => {
+        if (ctx.state.currentPageId !== pageId) return
+        if (ctx.getRenderer()) computeAllLayouts(ctx.graph, pageId)
+        ctx.requestRender()
+      })
     }
-    if (ctx.getRenderer() || populated) {
-      computeAllLayouts(ctx.graph, pageId)
-    }
-    ctx.requestRender()
   }
 
   function addPage(name?: string) {

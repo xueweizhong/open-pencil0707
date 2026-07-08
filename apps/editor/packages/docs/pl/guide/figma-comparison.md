@@ -81,7 +81,7 @@ Porównanie funkcja po funkcji możliwości Figma Design z aktualnym stanem impl
 |---------|--------|-------|
 | Narzędzie tekstowe i edycja inline | ✅ | Natywna edycja na canvasie, phantom textarea, style run (<kbd>⌘</kbd><kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>, przycisk S) |
 | Renderowanie tekstu (Paragraph API) | ✅ | CanvasKit Paragraph do kształtowania, łamania linii, metryk |
-| Ładowanie czcionek (czcionki systemowe) | ✅ | Inter domyślny, font-kit w Tauri z cache OnceLock, queryLocalFonts w przeglądarce |
+| Ładowanie czcionek (czcionki systemowe) | ✅ | System UI domyślnie, font-kit w Tauri z cache OnceLock, wstępne ładowanie przy starcie, indeks fontów WebDAV, queryLocalFonts w przeglądarce |
 | Rodzina i grubość czcionki | ✅ | FontPicker z wirtualnym scrollem, wyszukiwaniem, podglądem CSS |
 | Rozmiar czcionki i interlinia | ✅ | Edytowalne w sekcji typografii |
 | Wyrównanie tekstu | 🟡 | Podstawowe wyrównanie; Figma ma wyrównanie pionowe i tryby auto-szerokość/wysokość |

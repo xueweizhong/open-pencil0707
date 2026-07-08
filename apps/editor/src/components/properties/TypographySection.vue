@@ -137,6 +137,38 @@ const fontLoader = { load: loadFont }
         </PanelRow>
         <PanelRow gap="sm">
           <IconButton
+            :label="panels.alignTop"
+            size="md"
+            :active="ctx.node.value.textAlignVertical === 'TOP'"
+            data-test-id="typography-align-top"
+            @click="ctx.actions.verticalAlign('TOP')"
+          >
+            <icon-lucide-align-vertical-justify-start class="size-3.5" />
+          </IconButton>
+          <IconButton
+            :label="panels.alignCenterVertically"
+            size="md"
+            :active="ctx.node.value.textAlignVertical === 'CENTER'"
+            data-test-id="typography-align-middle"
+            @click="ctx.actions.verticalAlign('CENTER')"
+          >
+            <icon-lucide-align-vertical-justify-center class="size-3.5" />
+          </IconButton>
+          <IconButton
+            :label="panels.alignBottom"
+            size="md"
+            :active="ctx.node.value.textAlignVertical === 'BOTTOM'"
+            data-test-id="typography-align-bottom"
+            @click="ctx.actions.verticalAlign('BOTTOM')"
+          >
+            <icon-lucide-align-vertical-justify-end class="size-3.5" />
+          </IconButton>
+        </PanelRow>
+      </PanelRow>
+
+      <PanelRow class="gap-3">
+        <PanelRow gap="sm">
+          <IconButton
             :label="`${menu.bold} (${appMenuShortcutLabel('text.bold')})`"
             size="md"
             :active="ctx.activeFormatting.value.includes('bold')"

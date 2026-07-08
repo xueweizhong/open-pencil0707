@@ -75,7 +75,7 @@ Change the font weight in the Typography section of the properties panel. Availa
 
 ## Font Sources
 
-- **Default font** — Inter is loaded automatically
+- **Default font** — the desktop system UI font is used by default
 - **Desktop app** — all system fonts are available
 - **Browser** — system fonts are available in Chrome and Edge
 

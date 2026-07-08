@@ -49,6 +49,6 @@ Abre el selector de fuentes en la sección Tipografía del panel de propiedades 
 
 ## Fuentes disponibles
 
-- **Fuente predeterminada** — Inter se carga automáticamente
+- **Fuente predeterminada** — se usa la fuente de interfaz del sistema de escritorio por defecto
 - **App de escritorio** — todas las fuentes del sistema están disponibles
 - **Navegador** — las fuentes del sistema están disponibles en Chrome y Edge

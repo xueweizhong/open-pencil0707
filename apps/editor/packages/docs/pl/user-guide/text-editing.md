@@ -36,6 +36,6 @@ Otwórz selektor czcionek w sekcji Typografia panelu właściwości. Dostępne f
 
 ## Źródła czcionek
 
-- **Czcionka domyślna** — Inter jest ładowany automatycznie
+- **Czcionka domyślna** — domyślnie używana jest systemowa czcionka interfejsu pulpitu
 - **Aplikacja desktopowa** — dostępne wszystkie czcionki systemowe
 - **Przeglądarka** — czcionki systemowe dostępne w Chrome i Edge

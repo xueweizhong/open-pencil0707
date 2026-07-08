@@ -58,6 +58,7 @@ function createRenderer(surfaceFactory: () => Surface | null) {
 
 function createCanvas() {
   const canvas: Partial<Canvas> = {
+    clear: mock(),
     drawImageRect: mock(),
     drawImageRectOptions: mock()
   }
@@ -86,6 +87,33 @@ test('retained scene backing falls back when CanvasKit cannot create an offscree
   expect(r.surface.makeSurface).toHaveBeenCalled()
   expect(canvas.drawImageRectOptions).not.toHaveBeenCalled()
   expect(r.sceneBacking).toBeNull()
+})
+
+test('retained scene backing records transparent content so the live background remains visible', () => {
+  const offscreenCanvas = createCanvas()
+  const image = { delete: mock() } as CKImage
+  const surface: Partial<Surface> = {
+    getCanvas: mock(() => offscreenCanvas),
+    flush: mock(),
+    makeImageSnapshot: mock(() => image),
+    delete: mock()
+  }
+  const r = createRenderer(() => surface as Surface)
+  r.pageColor = { r: 0.2, g: 0.3, b: 0.4 }
+  const canvas = createCanvas()
+  const graph = createGraph()
+
+  expect(renderSceneBacking(r, canvas, graph, 1)).toBe(true)
+  expect(offscreenCanvas.clear).toHaveBeenCalledWith([0, 0, 0, 0])
+  expect(offscreenCanvas.clear).not.toHaveBeenCalledWith([0.2, 0.3, 0.4, 1])
+  expect(canvas.drawImageRectOptions).toHaveBeenCalledWith(
+    image,
+    expect.anything(),
+    expect.anything(),
+    r.ck.FilterMode.Linear,
+    r.ck.MipmapMode.None,
+    r.opacityPaint
+  )
 })
 
 test('retained scene backing filters cross-zoom previews instead of falling back to live rendering', () => {

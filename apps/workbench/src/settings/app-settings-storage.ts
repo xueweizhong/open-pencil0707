@@ -15,6 +15,28 @@ function getBrowserStorage() {
   return window.localStorage;
 }
 
+function readAISettings(
+  value: Partial<AppSettings>['editor'] | undefined,
+  defaults: AppSettings['editor']['ai'],
+): AppSettings['editor']['ai'] {
+  const ai = value?.ai;
+  return {
+    providerID: typeof ai?.providerID === 'string' ? ai.providerID : defaults.providerID,
+    apiKey: typeof ai?.apiKey === 'string' ? ai.apiKey : defaults.apiKey,
+    modelID: typeof ai?.modelID === 'string' ? ai.modelID : defaults.modelID,
+    customBaseURL: typeof ai?.customBaseURL === 'string' ? ai.customBaseURL : defaults.customBaseURL,
+    customModelID: typeof ai?.customModelID === 'string' ? ai.customModelID : defaults.customModelID,
+    customAPIType:
+      ai?.customAPIType === 'completions' || ai?.customAPIType === 'responses'
+        ? ai.customAPIType
+        : defaults.customAPIType,
+    maxOutputTokens:
+      typeof ai?.maxOutputTokens === 'number' && Number.isFinite(ai.maxOutputTokens)
+        ? Math.max(1024, Math.min(128000, Math.round(ai.maxOutputTokens)))
+        : defaults.maxOutputTokens,
+  };
+}
+
 export function readAppSettings(storage = getBrowserStorage()): AppSettings {
   if (!storage) return createDefaultAppSettings();
   const raw = storage.getItem(appSettingsStorageKey);
@@ -52,6 +74,15 @@ export function readAppSettings(storage = getBrowserStorage()): AppSettings {
         typeof parsed.uiScalePercent === 'number' && Number.isFinite(parsed.uiScalePercent)
           ? Math.max(75, Math.min(150, Math.round(parsed.uiScalePercent)))
           : defaults.uiScalePercent,
+      editor: {
+        ...defaults.editor,
+        ...parsed.editor,
+        autosaveEnabled:
+          typeof parsed.editor?.autosaveEnabled === 'boolean'
+            ? parsed.editor.autosaveEnabled
+            : defaults.editor.autosaveEnabled,
+        ai: readAISettings(parsed.editor, defaults.editor.ai),
+      },
       profile: { ...defaults.profile, ...parsed.profile },
       logo: { ...defaults.logo, ...parsed.logo },
       storageRoot,

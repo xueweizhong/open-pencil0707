@@ -7,6 +7,7 @@ import type { SceneGraph } from '@open-pencil/scene-graph'
 
 import { setOpenPencilStore } from '@/app/browser-bridge'
 import { setActiveEditorStore } from '@/app/editor/active-store'
+import { ensureCurrentPageFonts } from '@/app/editor/fonts'
 import { createEditorStore } from '@/app/editor/session'
 import type { EditorStore } from '@/app/editor/session'
 
@@ -149,6 +150,7 @@ export async function openFileInNewTab(
     store.clearSelection()
     const pageId = store.graph.getPages()[0]?.id ?? store.graph.rootId
     await store.switchPage(pageId)
+    void ensureCurrentPageFonts(store)
     await store.fitCurrentPageToViewport()
   } finally {
     store.state.loading = false

@@ -79,6 +79,10 @@ export type GalleryCardImage =
   | {
       kind: 'remote-logo-preview';
       relativePath: string;
+    }
+  | {
+      kind: 'local-design-preview';
+      previewRelativePath: string;
     };
 
 export interface RecentDesignSummary {

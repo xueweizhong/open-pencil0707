@@ -1,11 +1,15 @@
-import { generateText } from 'ai'
+import { streamText } from 'ai'
 
-import { createLanguageModel, resolveLanguageModelID, type ModelConfig } from '@/app/ai/chat/model'
-import { isTauri } from '@/app/tauri/env'
+import {
+  aiHTTPRuntime,
+  createLanguageModel,
+  resolveLanguageModelID,
+  type ModelConfig
+} from '@/app/ai/chat/model'
 
 export type ProviderConnectionTestResult =
   | { ok: true }
-  | { ok: false; reason: ProviderConnectionTestFailureReason }
+  | { ok: false; reason: ProviderConnectionTestFailureReason; detail: string }
 
 export type ProviderConnectionTestFailureReason =
   | 'missing-api-key'
@@ -44,6 +48,9 @@ type ProviderErrorShape = {
   responseStatusCode?: unknown
   responseStatus?: unknown
   code?: unknown
+  url?: unknown
+  responseBody?: unknown
+  data?: unknown
   response?: { status?: unknown }
 }
 
@@ -70,8 +77,23 @@ function errorStatus(error: unknown): number | null {
 }
 
 function errorText(error: unknown): string {
-  if (error instanceof Error) return `${error.name}: ${error.message}`
+  if (error instanceof Error) {
+    const extraText = isProviderErrorShape(error)
+      ? [error.responseBody, error.data].map(errorValueText).filter(Boolean).join(' ')
+      : ''
+    return `${error.name}: ${error.message} ${extraText}`.trim()
+  }
   return String(error)
+}
+
+function errorValueText(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (!value || typeof value !== 'object') return ''
+  try {
+    return JSON.stringify(value)
+  } catch {
+    return ''
+  }
 }
 
 function classifyStatus(
@@ -104,7 +126,7 @@ function classifyMessage(text: string): ProviderConnectionTestFailureReason | nu
     text.includes('networkerror') ||
     text.includes('load failed')
   ) {
-    return isTauri() ? 'network' : 'browser-network'
+    return aiHTTPRuntime() === 'browser' ? 'browser-network' : 'network'
   }
   if (text.includes('connection') || text.includes('network') || text.includes('timeout')) {
     return 'network'
@@ -112,26 +134,52 @@ function classifyMessage(text: string): ProviderConnectionTestFailureReason | nu
   return null
 }
 
-function classifyError(error: unknown): ProviderConnectionTestFailureReason {
+export function classifyProviderConnectionError(error: unknown): ProviderConnectionTestFailureReason {
   const text = errorText(error).toLowerCase()
   return classifyStatus(errorStatus(error), text) ?? classifyMessage(text) ?? 'unknown'
+}
+
+function errorURL(error: unknown): string | null {
+  if (!isProviderErrorShape(error) || typeof error.url !== 'string') return null
+  return error.url
+}
+
+function truncate(value: string, maxLength = 500): string {
+  if (value.length <= maxLength) return value
+  return `${value.slice(0, maxLength)}…`
+}
+
+export function describeProviderConnectionError(error: unknown): string {
+  const parts = [`runtime=${aiHTTPRuntime()}`]
+  const url = errorURL(error)
+  const status = errorStatus(error)
+  const text = errorText(error)
+  if (url) parts.push(`url=${url}`)
+  if (status !== null) parts.push(`status=${status}`)
+  if (text) parts.push(`error=${truncate(text.replace(/\s+/g, ' '))}`)
+  return parts.join(' | ')
 }
 
 export async function testProviderConnection(
   config: ModelConfig
 ): Promise<ProviderConnectionTestResult> {
   const invalidReason = validateConfig(config)
-  if (invalidReason) return { ok: false, reason: invalidReason }
+  if (invalidReason) return { ok: false, reason: invalidReason, detail: `runtime=${aiHTTPRuntime()}` }
 
   try {
-    await generateText({
+    const result = streamText({
       model: createLanguageModel(config),
       prompt: 'Reply with OK.',
-      maxOutputTokens: 1,
+      maxOutputTokens: 16,
       abortSignal: AbortSignal.timeout(15_000)
     })
+    await result.text
     return { ok: true }
   } catch (error) {
-    return { ok: false, reason: classifyError(error) }
+    return {
+      ok: false,
+      reason: classifyProviderConnectionError(error),
+      detail: describeProviderConnectionError(error)
+    }
   }
 }

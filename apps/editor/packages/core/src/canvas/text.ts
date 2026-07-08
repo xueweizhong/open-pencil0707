@@ -95,7 +95,7 @@ export function buildTextPicture(r: TextRenderer, node: SceneNode): Uint8Array |
   const recCanvas = recorder.beginRecording(bounds)
 
   const paragraph = buildParagraph(r, node)
-  recCanvas.drawParagraph(paragraph, 0, 0)
+  recCanvas.drawParagraph(paragraph, 0, resolveTextParagraphY(node, paragraph.getHeight()))
   paragraph.delete()
 
   const picture = recorder.finishRecordingAsPicture()
@@ -104,6 +104,14 @@ export function buildTextPicture(r: TextRenderer, node: SceneNode): Uint8Array |
   const bytes = picture.serialize()
   picture.delete()
   return bytes ?? null
+}
+
+export function resolveTextParagraphY(node: SceneNode, paragraphHeight: number): number {
+  if (node.textAutoResize !== 'NONE' && node.textAutoResize !== 'TRUNCATE') return 0
+  const freeHeight = Math.max(0, node.height - paragraphHeight)
+  if (node.textAlignVertical === 'CENTER') return freeHeight / 2
+  if (node.textAlignVertical === 'BOTTOM') return freeHeight
+  return 0
 }
 
 function resolveParagraphLayoutWidth(node: SceneNode, maxWidth?: number): number {

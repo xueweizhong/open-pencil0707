@@ -28,8 +28,14 @@ import { parseColor } from './color'
 export interface PenDocument {
   version: string
   children: PenNode[]
+  thumbnail?: PenDocumentThumbnail
   themes?: Record<string, string[]>
   variables?: Record<string, PenVariable>
+}
+
+export interface PenDocumentThumbnail {
+  mimeType: 'image/png'
+  dataBase64: string
 }
 
 export interface PenVariable {

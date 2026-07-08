@@ -7,10 +7,11 @@ import type { ProviderConnectionTestFailureReason } from '@/app/ai/chat/connecti
 interface ProviderConnectionTestButtonProps {
   status: 'idle' | 'testing' | 'success' | 'error'
   reason?: ProviderConnectionTestFailureReason | null
+  detail?: string | null
   disabled?: boolean
 }
 
-const { status, reason, disabled = false } = defineProps<ProviderConnectionTestButtonProps>()
+const { status, reason, detail, disabled = false } = defineProps<ProviderConnectionTestButtonProps>()
 const emit = defineEmits<{ test: [] }>()
 const { dialogs } = useI18n()
 
@@ -68,6 +69,13 @@ const isTesting = computed(() => status === 'testing')
       data-test-id="provider-test-connection-result"
     >
       {{ resultMessage }}
+    </p>
+    <p
+      v-if="status === 'error' && detail"
+      class="break-words text-[10px] leading-snug text-muted"
+      data-test-id="provider-test-connection-detail"
+    >
+      {{ detail }}
     </p>
   </div>
 </template>

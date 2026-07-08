@@ -74,7 +74,7 @@ Split into **2–3 render calls**:
 
 Hierarchy via one property at a time: size OR weight OR color. Light bg: primary #111827, secondary #6B7280, tertiary #9CA3AF. Dark bg: #FFFFFF, #FFFFFF99, #FFFFFF66.
 
-Use local system fonts only. Prefer common local families such as Inter, Arial, Helvetica, PingFang SC, Microsoft YaHei, and Noto Sans when available; if a requested family is missing, use the editor's bundled/default fallback font.
+Use local system fonts only. Prefer common local families such as system-ui, Arial, Helvetica, PingFang SC, Microsoft YaHei, and Noto Sans when available; if a requested family is missing, use the editor's local/default system font.
 
 ## Prohibited
 

@@ -192,7 +192,15 @@ export const panelMessageDefaults = {
   setToCurrentHeight: 'Set to current height',
   sizingFillFr: 'Fill (fr)',
   sizingFixedPx: 'Fixed (px)',
-  searchFonts: 'Search fonts...'
+  searchFonts: 'Search fonts...',
+  noFontsFound: 'No fonts found',
+  noLocalFontsAvailable: 'No local fonts available.',
+  localFontsAccessPrompt: 'Allow local font access to browse installed fonts.',
+  localFontsAccessDenied: 'Local font access is blocked for this site.',
+  localFontsUnsupported: 'Local fonts are not available in this browser.',
+  localFontsDesktopHint: 'Use the desktop app or Chrome/Edge to access system fonts.',
+  loadingFonts: 'Loading...',
+  allowLocalFonts: 'Allow local fonts'
 } as const
 
 export const panelMessages = i18n('panels', panelMessageDefaults)

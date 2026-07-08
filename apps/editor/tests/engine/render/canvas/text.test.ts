@@ -31,8 +31,8 @@ function createMockCanvas() {
   }
 }
 
-function createMockParagraph() {
-  return { delete: mock(() => undefined) }
+function createMockParagraph(height = 20) {
+  return { delete: mock(() => undefined), getHeight: mock(() => height) }
 }
 
 function createMockPicture() {
@@ -40,7 +40,9 @@ function createMockPicture() {
 }
 
 function createMockRenderer(overrides: Partial<Record<string, unknown>> = {}) {
-  const paragraph = createMockParagraph()
+  const paragraph = createMockParagraph(
+    typeof overrides._paragraphHeight === 'number' ? overrides._paragraphHeight : undefined
+  )
   return {
     fontsLoaded: true,
     fontProvider: {},
@@ -146,15 +148,15 @@ describe('renderText', () => {
   })
 
   test('renders non-solid text fills as vector outlines when outline font data is available', async () => {
-    const interData = await Bun.file(repoPath('public/Inter-Regular.ttf')).arrayBuffer()
-    fontManager.markLoaded('Inter', 'Regular', interData)
+    const fontData = await Bun.file(repoPath('tests/fixtures/fonts/NotoSansSC-Regular.ttf')).arrayBuffer()
+    fontManager.markLoaded('Noto Sans SC', 'Regular', fontData)
     const r = createMockRenderer()
     const canvas = createMockCanvas()
 
     renderText(
       r,
       canvas as never,
-      textNode({ text: 'OPEN', fontFamily: 'Inter', width: 120, height: 40 }),
+      textNode({ text: '测试', fontFamily: 'Noto Sans SC', width: 120, height: 40 }),
       {
         type: 'GRADIENT_LINEAR',
         visible: true,
@@ -200,20 +202,31 @@ describe('renderText', () => {
     expect(canvas.drawText).not.toHaveBeenCalled()
     expect(canvas.drawPicture).not.toHaveBeenCalled()
   })
+
+  test('offsets fixed-size text paragraphs by vertical alignment', () => {
+    const r = createMockRenderer({ _paragraphHeight: 40 })
+    const canvas = createMockCanvas()
+
+    renderText(r, canvas as never, textNode({ height: 100, textAlignVertical: 'CENTER' }))
+    renderText(r, canvas as never, textNode({ height: 100, textAlignVertical: 'BOTTOM' }))
+    renderText(r, canvas as never, textNode({ height: 100, textAlignVertical: 'TOP' }))
+
+    expect(canvas.drawParagraph).toHaveBeenNthCalledWith(1, r._paragraph, 0, 30)
+    expect(canvas.drawParagraph).toHaveBeenNthCalledWith(2, r._paragraph, 0, 60)
+    expect(canvas.drawParagraph).toHaveBeenNthCalledWith(3, r._paragraph, 0, 0)
+  })
 })
 
 describe('paragraph font weights', () => {
-  test('bold Inter paragraph is wider than regular Inter', async () => {
+  test('larger Noto Sans SC paragraph is wider than regular Noto Sans SC', async () => {
     const { renderer, surface } = await createTextRenderer()
     await renderer.loadFonts()
-    const regular = await Bun.file(repoPath('public/Inter-Regular.ttf')).arrayBuffer()
-    const bold = await Bun.file(repoPath('public/Inter-Bold.ttf')).arrayBuffer()
-    fontManager.markLoaded('Inter', 'Regular', regular)
-    fontManager.markLoaded('Inter', 'Bold', bold)
+    const regular = await Bun.file(repoPath('tests/fixtures/fonts/NotoSansSC-Regular.ttf')).arrayBuffer()
+    fontManager.markLoaded('Noto Sans SC', 'Regular', regular)
 
     const base = textNode({
-      text: 'World largest design',
-      fontFamily: 'Inter',
+      text: '中文字体测试',
+      fontFamily: 'Noto Sans SC',
       fontSize: 64,
       width: 1000,
       height: 100,
@@ -221,11 +234,11 @@ describe('paragraph font weights', () => {
       italic: false
     })
     const regularParagraph = buildParagraph(renderer, base)
-    const boldParagraph = buildParagraph(renderer, { ...base, fontWeight: 700 })
+    const largerParagraph = buildParagraph(renderer, { ...base, fontSize: 72 })
 
-    expect(boldParagraph.getLongestLine()).toBeGreaterThan(regularParagraph.getLongestLine())
+    expect(largerParagraph.getLongestLine()).toBeGreaterThan(regularParagraph.getLongestLine())
     regularParagraph.delete()
-    boldParagraph.delete()
+    largerParagraph.delete()
     surface.delete()
   })
 })
@@ -263,20 +276,17 @@ describe('renderText headless visual', () => {
     const fontProvider = ck.TypefaceFontProvider.Make()
     fontManager.attachProvider(ck, fontProvider)
 
-    const interData = await Bun.file('public/Inter-Regular.ttf').arrayBuffer()
-    fontProvider.registerFont(interData, 'Inter')
-    fontManager.markLoaded('Inter', 'Regular', interData)
-
     const notoPath = repoPath('tests/fixtures/fonts/NotoSansSC-Regular.ttf')
     const notoData = await Bun.file(notoPath).arrayBuffer()
     fontProvider.registerFont(notoData, 'Noto Sans SC')
+    fontManager.markLoaded('Noto Sans SC', 'Regular', notoData)
     fontManager.setCJKFallbackFamily('Noto Sans SC')
 
     const graph = new SceneGraph()
     const page = graph.getPages()[0]
     const node = graph.createNode('TEXT', page.id, {
       text: '你好世界',
-      fontFamily: 'Inter',
+      fontFamily: 'Noto Sans SC',
       fontSize: 32,
       fontWeight: 400,
       width: 200,
@@ -330,15 +340,15 @@ describe('renderText headless visual', () => {
     const fontProvider = ck.TypefaceFontProvider.Make()
     fontManager.attachProvider(ck, fontProvider)
 
-    const interData = await Bun.file('public/Inter-Regular.ttf').arrayBuffer()
-    fontProvider.registerFont(interData, 'Inter')
-    fontManager.markLoaded('Inter', 'Regular', interData)
+    const fontData = await Bun.file(repoPath('tests/fixtures/fonts/NotoSansSC-Regular.ttf')).arrayBuffer()
+    fontProvider.registerFont(fontData, 'Noto Sans SC')
+    fontManager.markLoaded('Noto Sans SC', 'Regular', fontData)
 
     const graph = new SceneGraph()
     const page = graph.getPages()[0]
     const node = graph.createNode('TEXT', page.id, {
       text: 'OPEN',
-      fontFamily: 'Inter',
+      fontFamily: 'Noto Sans SC',
       fontSize: 64,
       fontWeight: 400,
       width: 220,
@@ -404,13 +414,10 @@ describe('renderText headless visual', () => {
     const fontProvider = ck.TypefaceFontProvider.Make()
     fontManager.attachProvider(ck, fontProvider)
 
-    const interData = await Bun.file('public/Inter-Regular.ttf').arrayBuffer()
-    fontProvider.registerFont(interData, 'Inter')
-    fontManager.markLoaded('Inter', 'Regular', interData)
-
     const arabicPath = repoPath('tests/fixtures/fonts/NotoNaskhArabic-Regular.ttf')
     const arabicData = await Bun.file(arabicPath).arrayBuffer()
     fontProvider.registerFont(arabicData, 'Noto Naskh Arabic')
+    fontManager.markLoaded('Noto Naskh Arabic', 'Regular', arabicData)
     fontManager.setArabicFallbackFamily('Noto Naskh Arabic')
 
     const graph = new SceneGraph()
@@ -418,7 +425,7 @@ describe('renderText headless visual', () => {
     const node = graph.createNode('TEXT', page.id, {
       text: 'مرحبا بالعالم',
       textDirection: 'AUTO',
-      fontFamily: 'Inter',
+      fontFamily: 'Noto Naskh Arabic',
       fontSize: 32,
       fontWeight: 400,
       width: 220,

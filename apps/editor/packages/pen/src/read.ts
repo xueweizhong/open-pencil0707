@@ -2,6 +2,7 @@ import { SceneGraph } from '@open-pencil/scene-graph'
 import type { LayoutMode, LayoutSizing, SceneNode, VectorNetwork } from '@open-pencil/scene-graph'
 import { copyEffects, copyFills, copyStrokes } from '@open-pencil/scene-graph/copy'
 import { populateInstanceChildren } from '@open-pencil/scene-graph/instances'
+import { DEFAULT_FONT_FAMILY } from '@open-pencil/scene-graph/constants'
 
 import {
   applyCornerRadius,
@@ -55,7 +56,7 @@ function scaleVectorNetwork(vn: VectorNetwork, targetW: number, targetH: number)
 }
 
 function resolveFontFamily(raw: string | undefined, ctx: VarContext): string {
-  if (!raw) return 'Inter'
+  if (!raw) return DEFAULT_FONT_FAMILY
   if (isVarRef(raw)) return ctx.resolveString(raw)
   return raw
 }

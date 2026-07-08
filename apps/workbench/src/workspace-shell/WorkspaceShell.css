@@ -84,6 +84,15 @@ input {
   --gtw-icon: #737373;
   --gtw-icon-strong: #111827;
   --gtw-contrast-text: #ffffff;
+  --gtw-resource-badge-bg: color-mix(in srgb, var(--gtw-text) 8%, var(--gtw-card));
+  --gtw-resource-badge-text: var(--gtw-text-secondary);
+  --gtw-resource-badge-downloaded-bg: color-mix(in srgb, #2f9e62 14%, var(--gtw-card));
+  --gtw-resource-badge-downloaded-text: #1f7a4a;
+  --gtw-resource-badge-update-bg: color-mix(in srgb, #d18b1f 16%, var(--gtw-card));
+  --gtw-resource-badge-update-text: #9a650f;
+  --gtw-resource-select-bg: color-mix(in srgb, var(--gtw-card) 92%, transparent);
+  --gtw-resource-select-border: color-mix(in srgb, var(--gtw-text-secondary) 36%, var(--gtw-border));
+  --gtw-resource-select-text: var(--gtw-text);
   --gtw-accent: #f29a2e;
   --gtw-accent-strong: #d97d14;
   --gtw-accent-soft: rgba(242, 154, 46, 0.16);
@@ -128,6 +137,15 @@ input {
   --gtw-icon: rgb(255 255 255 / 58%);
   --gtw-icon-strong: #ffffff;
   --gtw-contrast-text: #ffffff;
+  --gtw-resource-badge-bg: rgba(17, 24, 39, 0.62);
+  --gtw-resource-badge-text: rgba(255, 255, 255, 0.94);
+  --gtw-resource-badge-downloaded-bg: rgba(47, 158, 98, 0.86);
+  --gtw-resource-badge-downloaded-text: #ffffff;
+  --gtw-resource-badge-update-bg: rgba(209, 139, 31, 0.9);
+  --gtw-resource-badge-update-text: #ffffff;
+  --gtw-resource-select-bg: color-mix(in srgb, var(--gtw-surface) 86%, transparent);
+  --gtw-resource-select-border: color-mix(in srgb, var(--gtw-border) 78%, transparent);
+  --gtw-resource-select-text: var(--gtw-contrast-text);
   --gtw-accent: #f29a2e;
   --gtw-accent-strong: #ffc86d;
   --gtw-accent-soft: rgba(242, 154, 46, 0.18);
@@ -269,8 +287,7 @@ input {
 }
 
 .gtw-field input,
-.gtw-search-field input,
-.gtw-topbar-search input {
+.gtw-search-field input {
   height: 54px;
   border: 1px solid var(--gtw-border);
   border-radius: 16px;
@@ -434,7 +451,7 @@ input {
 .gtw-sidebar--collapsed .gtw-logo-block {
   flex-direction: column;
   gap: 10px;
-  padding-inline: 0;
+  padding: calc(28px * var(--gtw-ui-scale)) 0 18px;
 }
 
 .gtw-section-heading-row h2,
@@ -758,6 +775,7 @@ input {
   z-index: 1000;
   height: var(--gtw-titlebar-height);
   min-height: var(--gtw-titlebar-height);
+  border-bottom: 1px solid var(--gtw-border);
   background: var(--gtw-bg);
   -webkit-app-region: drag;
   app-region: drag;
@@ -806,10 +824,28 @@ input {
 }
 
 .gtw-editor-route {
+  display: flex;
   min-width: 0;
   min-height: 0;
+  width: 100%;
+  height: 100%;
   flex: 1 1 auto;
   overflow: hidden;
+}
+
+.gtw-editor-route--active {
+  position: relative;
+  flex: 1 1 auto;
+  align-self: stretch;
+  overflow: hidden;
+}
+
+.gtw-editor-route--standby {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .gtw-ai-studio-route {
@@ -871,7 +907,8 @@ input {
   flex: 0 1 calc(360px * var(--gtw-ui-scale));
   align-items: center;
   gap: calc(8px * var(--gtw-ui-scale));
-  min-height: calc(36px * var(--gtw-ui-scale));
+  height: calc(42px * var(--gtw-ui-scale));
+  min-height: calc(42px * var(--gtw-ui-scale));
   padding: 0 var(--gtw-control-padding-x-sm);
   border: 1px solid var(--gtw-border);
   border-radius: 999px;
@@ -886,6 +923,7 @@ input {
 
 .gtw-topbar-search input {
   width: 100%;
+  height: 100%;
   border: 0;
   background: transparent;
   color: var(--gtw-text-secondary);
@@ -1899,10 +1937,7 @@ input {
 }
 
 .gtw-home-entry-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 396px;
-  gap: 24px;
-  align-items: stretch;
+  display: block;
 }
 
 .gtw-home-hero-copy h1 {
@@ -1918,169 +1953,6 @@ input {
   font-size: var(--app-type-body-size);
   font-weight: var(--app-type-weight-medium);
   line-height: var(--app-type-body-line-height);
-}
-
-.gtw-home-continue-card {
-  position: relative;
-  overflow: hidden;
-  align-self: stretch;
-  min-height: 240px;
-  border: 1px solid color-mix(in srgb, var(--gtw-border) 92%, #d9dde3 8%);
-  border-radius: 28px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--gtw-card) 92%, transparent) 0%,
-    var(--gtw-card) 100%
-  );
-  padding: 22px;
-  box-shadow: 0 12px 32px -18px rgba(15, 23, 42, 0.24);
-}
-
-.gtw-home-continue-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 18px;
-}
-
-.gtw-home-continue-head h3 {
-  margin: 0;
-  font-size: var(--app-type-body-size);
-  font-weight: var(--app-type-weight-semibold);
-  line-height: var(--app-type-body-small-line-height);
-}
-
-.gtw-home-continue-head span {
-  border: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--gtw-hover) 82%, transparent);
-  color: var(--gtw-text-secondary);
-  font-size: var(--app-type-caption-size);
-  font-weight: var(--app-type-weight-bold);
-  padding: 7px 12px;
-}
-
-.gtw-home-continue-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.gtw-home-continue-item {
-  display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) 44px;
-  gap: 14px;
-  align-items: center;
-  width: 100%;
-  border: 0;
-  border-radius: 22px;
-  background: transparent;
-  color: inherit;
-  padding: 8px;
-  text-align: left;
-  transition: background-color 160ms ease;
-}
-
-.gtw-home-continue-item:hover {
-  background: var(--gtw-hover);
-}
-
-.gtw-home-continue-empty {
-  display: flex;
-  min-height: 154px;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 14px;
-}
-
-.gtw-home-continue-empty p {
-  margin: 0;
-  color: var(--gtw-text-secondary);
-  font-size: var(--app-type-body-small-size);
-  line-height: 1.6;
-}
-
-.gtw-home-continue-primary {
-  height: 40px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--gtw-dark-button);
-  color: var(--gtw-dark-button-text);
-  font-size: var(--app-type-label-size);
-  font-weight: var(--app-type-weight-bold);
-  padding: 0 16px;
-}
-
-.gtw-home-continue-thumb {
-  position: relative;
-  display: flex;
-  height: 84px;
-  width: 84px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--gtw-surface-muted) 82%, var(--gtw-card));
-  overflow: hidden;
-  color: var(--gtw-text-secondary);
-  font-size: var(--app-type-caption-size);
-  font-weight: var(--app-type-weight-bold);
-}
-
-.gtw-home-continue-thumb--image {
-  background: var(--gtw-surface-muted);
-}
-
-.gtw-home-continue-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.gtw-home-continue-copy {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.gtw-home-continue-tag {
-  color: var(--gtw-text-tertiary);
-  font-size: var(--app-type-caption-size);
-  font-weight: var(--app-type-weight-semibold);
-  line-height: 1.45;
-}
-
-.gtw-home-continue-copy strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: calc(var(--app-type-card-title-size) + 1px);
-  font-weight: var(--app-type-weight-bold);
-  line-height: var(--app-type-card-title-line-height);
-}
-
-.gtw-home-continue-meta {
-  color: var(--gtw-text-secondary);
-  font-size: var(--app-type-body-small-size);
-  line-height: 1.6;
-}
-
-.gtw-home-play {
-  display: inline-grid;
-  height: 40px;
-  width: 40px;
-  place-items: center;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--gtw-text-secondary);
-}
-
-.gtw-home-continue-item:hover .gtw-home-play {
-  background: var(--gtw-card);
-  color: var(--gtw-text);
-  box-shadow: 0 8px 20px -12px rgba(15, 23, 42, 0.2);
 }
 
 .gtw-design-projects-hero {
@@ -2657,419 +2529,126 @@ input {
 
 .gtw-task-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(280px, 368px));
-  gap: 20px;
+  grid-template-columns: repeat(2, minmax(240px, 320px));
+  gap: 16px;
   justify-content: start;
   min-width: 0;
 }
 
 .gtw-task-card {
-  --gtw-task-card-rotate-x: 0deg;
-  --gtw-task-card-rotate-y: 0deg;
-  --gtw-task-card-shine-x: 50%;
-  --gtw-task-card-shine-y: 0%;
   position: relative;
   display: flex;
-  min-height: 240px;
+  min-width: 0;
   flex-direction: column;
-  align-items: flex-start;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--gtw-border) 92%, #d9dde3 8%);
-  border-radius: 28px;
-  color: #1f2937;
-  padding: 18px 18px 20px;
+  border: 1px solid var(--gtw-border);
+  border-radius: 16px;
+  background: var(--gtw-card);
+  color: inherit;
+  padding: 0;
   text-align: left;
-  box-shadow: 0 16px 36px -22px rgba(15, 23, 42, 0.26);
+  box-shadow: none;
   cursor: pointer;
-  transform: perspective(1200px) rotateX(var(--gtw-task-card-rotate-x))
-    rotateY(var(--gtw-task-card-rotate-y)) translateY(0);
-  transform-style: preserve-3d;
   transition:
-    transform 180ms ease,
-    box-shadow 180ms ease;
-  will-change: transform;
-}
-
-.gtw-task-card::after {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(
-    circle at var(--gtw-task-card-shine-x) var(--gtw-task-card-shine-y),
-    rgba(255, 255, 255, 0.34),
-    transparent 42%
-  );
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 180ms ease;
-  content: "";
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms ease;
 }
 
 .gtw-task-card:hover {
-  box-shadow: 0 24px 44px -24px rgba(15, 23, 42, 0.34);
-}
-
-.gtw-task-card:hover::after {
-  opacity: 1;
-}
-
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card::after {
-  background: radial-gradient(
-    circle at var(--gtw-task-card-shine-x) var(--gtw-task-card-shine-y),
-    rgba(242, 154, 46, 0.22),
-    rgba(242, 154, 46, 0.08) 24%,
-    transparent 48%
-  );
-}
-
-.gtw-task-card--lilac {
-  background: radial-gradient(circle at 50% 0%, #ffb347 0%, #f9ed96 30%, #ffffff 68%, #ffffff 100%);
-}
-
-.gtw-task-card--blue {
-  background: radial-gradient(circle at 50% 0%, #e5a1f5 0%, #f8aca0 28%, #ffffff 68%, #ffffff 100%);
-  color: #1f2937;
-}
-
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card--lilac {
-  background: radial-gradient(circle at 50% 0%, #8f6631 0%, #756b3f 30%, #2f2f31 62%, #2f2f31 100%);
-  color: var(--gtw-text);
-}
-
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card--blue {
-  background: radial-gradient(circle at 50% 0%, #6d4b73 0%, #7e514b 28%, #2f2f31 62%, #2f2f31 100%);
-  color: var(--gtw-text);
-}
-
-.gtw-task-card-topline {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-.gtw-task-card-badge {
-  background: linear-gradient(90deg, #f5c344, #f28482, #b567c2);
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  border-color: color-mix(in srgb, var(--gtw-accent) 32%, var(--gtw-border));
+  background: var(--gtw-card);
+  transform: translateY(-1px);
 }
 
 .gtw-task-card-visual {
   position: relative;
+  display: block;
   width: 100%;
-  min-height: 136px;
-  flex: 1 1 auto;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--gtw-surface-muted) 82%, var(--gtw-card));
 }
 
-.gtw-task-card-visual--ai-studio {
-  padding: 10px 6px 0;
-}
-
-.gtw-task-card-prompt {
-  width: calc(100% - 20px);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #475569;
-  padding: 15px 16px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.04);
-}
-
-.gtw-task-card-prompt p {
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.gtw-task-card-highlight {
-  background: linear-gradient(90deg, #ffb347, #e5a1f5);
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-  font-weight: 700;
-}
-
-.gtw-task-card-pill {
-  position: absolute;
-  top: 92px;
-  left: 18px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid rgba(15, 23, 42, 0.14);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
-  color: #1e293b;
-  padding: 6px 14px;
-}
-
-.gtw-task-card-pill-icon {
-  display: inline-grid;
-  place-items: center;
-  color: #a855f7;
-}
-
-.gtw-task-card-pill strong {
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.gtw-task-card-cursor {
-  position: absolute;
-  top: 118px;
-  left: 86px;
-  width: 24px;
-  height: 24px;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.2));
-  z-index: 2;
-}
-
-.gtw-task-card-cursor svg {
+.gtw-task-card-visual img {
+  display: block;
   width: 100%;
   height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 180ms ease;
 }
 
-.gtw-task-card-cursor path {
-  fill: #0f172a;
-  stroke: #ffffff;
-  stroke-width: 1px;
-}
-
-.gtw-task-card-visual--start-design {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 8px;
-}
-
-.gtw-task-card-grid {
-  position: absolute;
-  inset: 4px 18px auto;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  opacity: 0.54;
-}
-
-.gtw-task-card-grid span {
-  display: block;
-  height: 40px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.34);
-}
-
-.gtw-task-card-surface {
-  position: relative;
-  width: min(240px, 84%);
-  margin-top: 18px;
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.86);
-  padding: 14px;
-  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.08);
-  z-index: 1;
-}
-
-.gtw-task-card-surface-bar {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 14px;
-}
-
-.gtw-task-card-surface-bar span {
-  display: block;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.5);
-}
-
-.gtw-task-card-layout {
-  display: grid;
-  gap: 8px;
-}
-
-.gtw-task-card-layout-title,
-.gtw-task-card-layout-row {
-  display: block;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.2);
-}
-
-.gtw-task-card-layout-title {
-  width: 66%;
-  height: 14px;
-}
-
-.gtw-task-card-layout-row {
-  width: 100%;
-  height: 10px;
-}
-
-.gtw-task-card-layout-row--short {
-  width: 72%;
-}
-
-.gtw-task-card-chip {
-  position: absolute;
-  top: 10px;
-  right: 16px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.96);
-  color: #1e293b;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 7px 14px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
-  z-index: 3;
+.gtw-task-card:hover .gtw-task-card-visual img {
+  transform: scale(1.02);
 }
 
 .gtw-task-card-copy {
   position: relative;
-  z-index: 1;
   display: flex;
+  min-width: 0;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0;
-  transform: translateZ(26px);
+  gap: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--gtw-border) 72%, transparent);
+  background: var(--gtw-card);
+  padding: 12px 14px 14px;
 }
 
-.gtw-task-card-icon,
-.gtw-task-card-play {
+.gtw-task-card-icon {
   display: inline-grid;
-  height: 40px;
-  width: 40px;
+  width: 28px;
+  height: 28px;
   place-items: center;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.78);
-  color: currentColor;
-}
-
-.gtw-task-card-play {
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.96);
+  margin-bottom: 4px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--gtw-card) 86%, var(--gtw-surface-muted));
+  color: var(--gtw-text);
 }
 
 .gtw-task-card h3 {
-  margin: 16px 0 8px;
-  font-size: calc(var(--app-type-card-title-size) + 1px);
-  font-weight: 600;
-  line-height: var(--app-type-card-title-line-height);
-  color: #0f172a;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--gtw-text);
+  font-size: var(--app-type-body-size);
+  line-height: 1.35;
+  font-weight: var(--app-type-weight-bold);
 }
 
 .gtw-task-card h4 {
-  margin: 0 0 10px;
+  margin: 0;
   font-size: var(--app-type-body-small-size);
-  font-weight: 600;
-  line-height: 1.55;
-  color: #334155;
-  opacity: 1;
+  font-weight: var(--app-type-weight-semibold);
+  line-height: 1.35;
+  color: var(--gtw-text-secondary);
 }
 
 .gtw-task-card p {
   margin: 0;
-  max-width: 280px;
   font-size: var(--app-type-label-size);
-  line-height: 1.6;
-  color: #64748b;
-  opacity: 1;
+  line-height: 1.45;
+  color: var(--gtw-text-secondary);
 }
 
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card-prompt,
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card-pill,
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card-surface,
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card-chip,
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card-icon,
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card-play {
-  background: rgba(43, 43, 46, 0.9);
-  color: var(--gtw-text);
+.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card {
+  background: var(--gtw-card);
 }
 
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card h3 {
-  color: var(--gtw-text);
+.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card-copy {
+  background: var(--gtw-card);
 }
 
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card h4 {
-  color: rgba(255, 255, 255, 0.82);
-}
-
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card p,
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card-prompt p,
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card-chip,
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-home-continue-meta {
-  color: rgba(255, 255, 255, 0.68);
-}
-
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card-grid span {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card-layout-title,
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card-layout-row,
-.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card-surface-bar span {
-  background: rgba(255, 255, 255, 0.14);
-}
-
-.gtw-task-card-topline,
-.gtw-task-card-visual {
-  transform: translateZ(18px);
-}
-
-.gtw-task-card-visual--ai-studio .gtw-task-card-prompt,
-.gtw-task-card-visual--ai-studio .gtw-task-card-pill,
-.gtw-task-card-visual--ai-studio .gtw-task-card-cursor,
-.gtw-task-card-visual--start-design .gtw-task-card-surface,
-.gtw-task-card-visual--start-design .gtw-task-card-chip {
-  transition: transform 180ms ease;
-}
-
-.gtw-task-card:hover .gtw-task-card-prompt {
-  transform: translate3d(-3px, -4px, 22px);
-}
-
-.gtw-task-card:hover .gtw-task-card-pill {
-  transform: translate3d(0, -3px, 28px);
-}
-
-.gtw-task-card:hover .gtw-task-card-cursor {
-  transform: translate3d(2px, -2px, 36px);
-}
-
-.gtw-task-card:hover .gtw-task-card-surface {
-  transform: translate3d(0, -6px, 26px);
-}
-
-.gtw-task-card:hover .gtw-task-card-chip {
-  transform: translate3d(0, -4px, 34px);
+.gtw-app-shell[data-gtw-theme="dark"] .gtw-task-card-icon {
+  background: color-mix(in srgb, var(--gtw-card) 84%, #ffffff 9%);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .gtw-task-card,
-  .gtw-task-card::after,
-  .gtw-task-card-topline,
-  .gtw-task-card-visual,
-  .gtw-task-card-copy,
-  .gtw-task-card-visual--ai-studio .gtw-task-card-prompt,
-  .gtw-task-card-visual--ai-studio .gtw-task-card-pill,
-  .gtw-task-card-visual--ai-studio .gtw-task-card-cursor,
-  .gtw-task-card-visual--start-design .gtw-task-card-surface,
-  .gtw-task-card-visual--start-design .gtw-task-card-chip {
+  .gtw-task-card-visual img {
+    animation: none;
     transition: none;
-  }
-
-  .gtw-task-card {
-    transform: none;
-  }
-
-  .gtw-task-card::after {
-    display: none;
   }
 }
 
@@ -3193,15 +2772,9 @@ input {
 }
 
 .gtw-home-gallery-scroll {
-  max-height: min(62vh, 720px);
-  overflow: auto;
+  max-height: none;
+  overflow: visible;
   padding-right: 0;
-  scrollbar-width: none;
-}
-
-.gtw-home-gallery-scroll::-webkit-scrollbar {
-  width: 0;
-  height: 0;
 }
 
 .gtw-home-resource-empty {
@@ -3234,11 +2807,8 @@ input {
   border-radius: 28px;
   background: var(--gtw-card-soft);
   aspect-ratio: var(--gtw-gallery-ratio, 4 / 5.6);
-  box-shadow: var(--gtw-shadow-1);
+  box-shadow: none;
   isolation: isolate;
-  transition:
-    transform 180ms ease,
-    box-shadow 180ms ease;
 }
 
 .gtw-gallery-card--logo {
@@ -3246,8 +2816,7 @@ input {
 }
 
 .gtw-gallery-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--gtw-shadow-2);
+  box-shadow: none;
 }
 
 .gtw-home-masonry .gtw-gallery-card,
@@ -3695,11 +3264,8 @@ input {
   border-radius: 16px;
   background: var(--gtw-surface);
   padding: 10px;
-  box-shadow: var(--gtw-shadow-1);
   transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    transform 160ms ease;
+    border-color 160ms ease;
 }
 
 .gtw-logo-resource-download-badge {
@@ -3708,8 +3274,8 @@ input {
   top: 18px;
   z-index: 2;
   border-radius: 999px;
-  background: rgba(17, 24, 39, 0.62);
-  color: rgba(255, 255, 255, 0.94);
+  background: var(--gtw-resource-badge-bg);
+  color: var(--gtw-resource-badge-text);
   font-size: var(--app-type-caption-size);
   font-weight: var(--app-type-weight-bold);
   line-height: 1;
@@ -3718,21 +3284,18 @@ input {
 }
 
 .gtw-logo-resource-download-badge--downloaded {
-  background: rgba(47, 158, 98, 0.86);
+  background: var(--gtw-resource-badge-downloaded-bg);
+  color: var(--gtw-resource-badge-downloaded-text);
 }
 
 .gtw-logo-resource-download-badge--update-available {
-  background: rgba(209, 139, 31, 0.9);
+  background: var(--gtw-resource-badge-update-bg);
+  color: var(--gtw-resource-badge-update-text);
 }
 
 .gtw-logo-resource-card:hover,
 .gtw-logo-resource-card--selected {
   border-color: color-mix(in srgb, var(--gtw-accent) 58%, var(--gtw-border));
-  box-shadow: var(--gtw-shadow-2);
-}
-
-.gtw-logo-resource-card:hover {
-  transform: translateY(-1px);
 }
 
 .gtw-logo-resource-select {
@@ -3744,10 +3307,10 @@ input {
   width: 26px;
   height: 26px;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--gtw-border) 78%, transparent);
+  border: 1px solid var(--gtw-resource-select-border);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--gtw-surface) 86%, transparent);
-  color: var(--gtw-contrast-text);
+  background: var(--gtw-resource-select-bg);
+  color: var(--gtw-resource-select-text);
   backdrop-filter: blur(10px);
 }
 
@@ -3865,21 +3428,13 @@ input {
   border-radius: 16px;
   background: var(--gtw-surface);
   padding: 14px;
-  box-shadow: var(--gtw-shadow-1);
   transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    transform 160ms ease;
+    border-color 160ms ease;
 }
 
 .gtw-font-family-card:hover,
 .gtw-font-family-card--selected {
   border-color: color-mix(in srgb, var(--gtw-accent) 58%, var(--gtw-border));
-  box-shadow: var(--gtw-shadow-2);
-}
-
-.gtw-font-family-card:hover {
-  transform: translateY(-1px);
 }
 
 .gtw-font-family-head {
@@ -4030,11 +3585,6 @@ input {
     justify-content: flex-start;
   }
 
-  .gtw-home-gallery-scroll {
-    max-height: none;
-    overflow: visible;
-    padding-right: 0;
-  }
 }
 .gtw-ai-studio-page {
   position: relative;

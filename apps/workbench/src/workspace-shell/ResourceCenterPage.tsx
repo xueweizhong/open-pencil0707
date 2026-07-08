@@ -44,7 +44,7 @@ const knownFontFamilyLabels: Record<string, string> = {
 };
 const logoPageSize = 72;
 
-export function ResourceCenterPage({ searchValue }: { searchValue: string }) {
+export function ResourceCenterPage({ searchValue, onFontLibraryChanged }: { searchValue: string; onFontLibraryChanged?: () => void }) {
   const appMessages = useAppMessages();
   const [activePrimaryCategory, setActivePrimaryCategory] = useState('templates');
   const [activeFormatFilter, setActiveFormatFilter] = useState('all');
@@ -353,13 +353,14 @@ export function ResourceCenterPage({ searchValue }: { searchValue: string }) {
         description: `已保存 ${downloadableItems.length} 个字体到本地字体库，${installed} 个已安装到系统用户字体目录。`,
         dedupeKey: 'resource-font-download',
       });
+      onFontLibraryChanged?.();
       clearFontSelection();
     } catch (error) {
       appMessages.error({ title: '字体下载失败', description: error instanceof Error ? error.message : '请检查字体资源和网络连接。', dedupeKey: 'resource-font-download', durationMs: 8000 });
     } finally {
       setIsDownloadingFonts(false);
     }
-  }, [appMessages, clearFontSelection, fontDownloadStatuses, selectedFontPaths, visibleFontItems]);
+  }, [appMessages, clearFontSelection, fontDownloadStatuses, onFontLibraryChanged, selectedFontPaths, visibleFontItems]);
 
   const downloadTemplate = useCallback(async (item: ResourceGalleryItem) => {
     if (remoteState.status !== 'loaded') return;

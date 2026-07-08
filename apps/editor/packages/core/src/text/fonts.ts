@@ -7,7 +7,7 @@ import { fontFaceRenderFamily, parseFontStyle } from '#core/text/face'
 import { fontFallbackEntry } from '#core/text/fallbacks'
 import type { FontFallbackScript } from '#core/text/fallbacks'
 import { WebFontResolver } from '#core/text/web-fonts'
-import type { WebFontFetch, WebFontProviderId } from '#core/text/web-fonts'
+import type { WebFontProviderId } from '#core/text/web-fonts'
 
 export interface FontInfo {
   family: string
@@ -23,11 +23,6 @@ export interface FontFamilyOption {
   family: string
   displayName?: string
   source: FontFamilySource
-}
-
-export interface DownloadedFontCache {
-  read(family: string, style: string): Promise<ArrayBuffer | null>
-  write(family: string, style: string, data: ArrayBuffer): Promise<void>
 }
 
 export type HostFontLoader = (family: string, style: string) => Promise<ArrayBuffer | null>
@@ -69,11 +64,6 @@ export function chooseLocalFontMatch<T extends LocalFontMatch>(
 }
 
 const BUNDLED_FONTS: Record<string, string> = {
-  'Inter|Regular': '/Inter-Regular.ttf',
-  'Inter|Medium': '/Inter-Medium.ttf',
-  'Inter|SemiBold': '/Inter-SemiBold.ttf',
-  'Inter|Bold': '/Inter-Bold.ttf',
-  'Inter|ExtraBold': '/Inter-ExtraBold.ttf',
   'Noto Naskh Arabic|Regular': '/NotoNaskhArabic-Regular.ttf'
 }
 
@@ -135,16 +125,18 @@ export function weightToFigmaStyle(weight: number, italic = false): string {
 
 export class FontManager {
   private loadedFamilies = new Map<string, ArrayBuffer>()
+  private loadingFamilies = new Map<string, Promise<ArrayBuffer | null>>()
   private fontProvider: TypefaceFontProvider | null = null
   private localFonts: FontInfo[] | null = null
   private localFontAccessState: LocalFontAccessState = IS_BROWSER ? 'prompt' : 'unsupported'
-  private downloadedFontCache: DownloadedFontCache | null = null
   private fallbackUserAgent: string | undefined
   private hostFallbackFontLoader: HostFontLoader | null = null
   private webFonts = new WebFontResolver()
   private registeredRenderFamilies = new Set<string>()
   private cjkFallbackFamilies: string[] = []
   private cjkFallbackPromise: Promise<string[]> | null = null
+  private canvasUiFontFamily: string | null = null
+  private canvasUiFontPromise: Promise<string | null> | null = null
   private arabicFallbackFamilies: string[] = []
   private arabicFallbackPromise: Promise<string[]> | null = null
 
@@ -169,10 +161,6 @@ export class FontManager {
     return this.localFontAccessState
   }
 
-  setDownloadedFontCache(cache: DownloadedFontCache | null): void {
-    this.downloadedFontCache = cache
-  }
-
   setFallbackUserAgent(userAgent: string | undefined): void {
     this.fallbackUserAgent = userAgent
   }
@@ -185,18 +173,8 @@ export class FontManager {
     this.webFonts.setEnabled(settings)
   }
 
-  setWebFontFetch(fetcher: WebFontFetch | null): void {
-    this.webFonts.setRemoteFetch(fetcher)
-  }
-
   enabledOnlineFontProviders(): WebFontProviderId[] {
     return this.webFonts.enabledProviders()
-  }
-
-  async loadCachedFont(family: string, style = 'Regular'): Promise<ArrayBuffer | null> {
-    const cached = await this.readDownloadedFont(family, style)
-    if (!cached) return null
-    return this.registerAndCache(family, style, cached)
   }
 
   async requestLocalFontAccess(): Promise<FontInfo[]> {
@@ -237,19 +215,8 @@ export class FontManager {
 
   async listFamilyOptions(): Promise<FontFamilyOption[]> {
     const fonts = this.localFonts ?? (await this.requestLocalFontAccess())
-    const webFontFamilies = await Promise.all(
-      this.enabledOnlineFontProviders().map(async (provider) => ({
-        provider,
-        families: await this.webFonts.listFamilies(provider)
-      }))
-    )
     const byFamily = new Map<string, FontFamilyOption>()
-    byFamily.set(DEFAULT_FONT_FAMILY, { family: DEFAULT_FONT_FAMILY, source: 'bundled' })
-    for (const { provider, families } of webFontFamilies) {
-      for (const family of families) {
-        if (!byFamily.has(family)) byFamily.set(family, { family, source: provider })
-      }
-    }
+    byFamily.set(DEFAULT_FONT_FAMILY, { family: DEFAULT_FONT_FAMILY, source: 'local' })
     for (const font of fonts) byFamily.set(font.family, { family: font.family, source: 'local' })
     return [...byFamily.values()].sort((a, b) => a.family.localeCompare(b.family))
   }
@@ -287,8 +254,29 @@ export class FontManager {
       return cached
     }
 
-    const downloadedBuffer = await this.loadCachedFont(family, style)
-    if (downloadedBuffer) return downloadedBuffer
+    const pending = this.loadingFamilies.get(cacheKey)
+    if (pending) return pending
+
+    const promise = this.loadFontUncached(family, style, cacheKey).finally(() => {
+      this.loadingFamilies.delete(cacheKey)
+    })
+    this.loadingFamilies.set(cacheKey, promise)
+    return promise
+  }
+
+  private async loadFontUncached(
+    family: string,
+    style: string,
+    cacheKey: string
+  ): Promise<ArrayBuffer | null> {
+    if (this.loadedFamilies.has(cacheKey)) {
+      const cached = this.loadedFamilies.get(cacheKey)
+      if (!cached) return null
+      this.registerFontInCanvasKit(family, cached)
+      return cached
+    }
+
+    if (family === DEFAULT_FONT_FAMILY) return this.loadDefaultSystemFont(style)
 
     const localBuffer = await this.findLocalFont(family, style)
     if (localBuffer) return this.registerAndCache(family, style, localBuffer)
@@ -300,20 +288,6 @@ export class FontManager {
         if (buffer && !isVariableFont(buffer)) return this.registerAndCache(family, style, buffer)
       } catch (e) {
         console.warn(`Bundled font load failed for "${family}" ${style}:`, e)
-      }
-    }
-
-    if (typeof fetch !== 'undefined') {
-      try {
-        const normalized = normalizeFontFamily(family)
-        const families = normalized === family ? [family] : [family, normalized]
-        const buffer = await this.webFonts.fetchFont(families, style)
-        if (buffer) {
-          await this.writeDownloadedFont(family, style, buffer)
-          return this.registerAndCache(family, style, buffer)
-        }
-      } catch (e) {
-        console.warn(`Web font fetch failed for "${family}" ${style}:`, e)
       }
     }
 
@@ -392,6 +366,16 @@ export class FontManager {
     return this.cjkFallbackFamilies
   }
 
+  async ensureCanvasUIFont(): Promise<string | null> {
+    if (this.canvasUiFontFamily) return this.canvasUiFontFamily
+    if (this.canvasUiFontPromise) return this.canvasUiFontPromise
+
+    this.canvasUiFontPromise = this.ensureCanvasUIFontFamily().finally(() => {
+      this.canvasUiFontPromise = null
+    })
+    return this.canvasUiFontPromise
+  }
+
   setCJKFallbackFamily(family: string): void {
     if (!this.cjkFallbackFamilies.includes(family)) {
       this.cjkFallbackFamilies.push(family)
@@ -448,19 +432,35 @@ export class FontManager {
       }
     }
 
-    if (targetFamilies.length === 0) {
-      const results = await Promise.allSettled(
-        manifest.remoteFamilies.map(async (family) => {
-          const data = await this.loadFont(family, 'Regular')
-          return data ? family : null
-        })
-      )
-      for (const result of results) {
-        if (result.status === 'fulfilled' && result.value) targetFamilies.push(result.value)
+    return targetFamilies
+  }
+
+  private async ensureCanvasUIFontFamily(): Promise<string | null> {
+    const loadedFamily = await this.loadDefaultSystemFontFamily('Regular')
+    return loadedFamily
+  }
+
+  private async loadDefaultSystemFont(style: string): Promise<ArrayBuffer | null> {
+    const family = await this.loadDefaultSystemFontFamily(style)
+    if (!family) return null
+    return this.loadedData(DEFAULT_FONT_FAMILY, style)
+  }
+
+  private async loadDefaultSystemFontFamily(style: string): Promise<string | null> {
+    const manifest = fontFallbackEntry('cjk-sc', this.fallbackUserAgent)
+    for (const family of manifest.localFamilies) {
+      const buffer =
+        (await this.loadHostFallbackFont(family, style)) ??
+        (style === 'Regular' ? null : await this.loadHostFallbackFont(family, 'Regular')) ??
+        (await this.findLocalFont(family, undefined, { allowVariable: true }))
+      if (buffer && this.registerAndCache(family, style, buffer)) {
+        this.registerAndCache(DEFAULT_FONT_FAMILY, style, buffer)
+        this.canvasUiFontFamily = family
+        if (!this.cjkFallbackFamilies.includes(family)) this.cjkFallbackFamilies.push(family)
+        return family
       }
     }
-
-    return targetFamilies
+    return null
   }
 
   private async loadHostFallbackFont(family: string, style: string): Promise<ArrayBuffer | null> {
@@ -470,29 +470,6 @@ export class FontManager {
     } catch (e) {
       console.warn(`Host fallback font load failed for "${family}" ${style}:`, e)
       return null
-    }
-  }
-
-  private async readDownloadedFont(family: string, style: string): Promise<ArrayBuffer | null> {
-    if (!this.downloadedFontCache) return null
-    try {
-      return await this.downloadedFontCache.read(family, style)
-    } catch (e) {
-      console.warn(`Downloaded font cache read failed for "${family}" ${style}:`, e)
-      return null
-    }
-  }
-
-  private async writeDownloadedFont(
-    family: string,
-    style: string,
-    data: ArrayBuffer
-  ): Promise<void> {
-    if (!this.downloadedFontCache) return
-    try {
-      await this.downloadedFontCache.write(family, style, data)
-    } catch (e) {
-      console.warn(`Downloaded font cache write failed for "${family}" ${style}:`, e)
     }
   }
 

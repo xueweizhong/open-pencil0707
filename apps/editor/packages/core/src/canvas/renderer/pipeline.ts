@@ -3,6 +3,7 @@ import type { Canvas } from 'canvaskit-wasm'
 import type { SceneGraph } from '@open-pencil/scene-graph'
 import { computeDescendantVisualBounds } from '@open-pencil/scene-graph/geometry'
 
+import { drawBackgroundGrid } from '#core/canvas/background-grid'
 import { drawPageGuides } from '#core/canvas/page-guides'
 import type { RenderOverlays, SkiaRenderer } from '#core/canvas/renderer'
 import type { EditorState } from '#core/editor/types'
@@ -200,6 +201,7 @@ export function render(
       )
     }
     p.endPhase('render:scene')
+    drawBackgroundGrid(r, canvas)
 
     canvas.restore()
   }

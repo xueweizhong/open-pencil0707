@@ -179,5 +179,13 @@
   "exportScale": "导出缩放",
   "exportFormat": "导出格式",
   "gap": "间距",
-  "searchFonts": "搜索字体..."
+  "searchFonts": "搜索字体...",
+  "noFontsFound": "未找到字体",
+  "noLocalFontsAvailable": "没有可用的本地字体。",
+  "localFontsAccessPrompt": "允许访问本机字体后即可浏览已安装字体。",
+  "localFontsAccessDenied": "当前站点的本机字体访问已被阻止。",
+  "localFontsUnsupported": "当前浏览器不支持读取本机字体。",
+  "localFontsDesktopHint": "请在桌面开发版中使用系统已安装字体。",
+  "loadingFonts": "正在加载...",
+  "allowLocalFonts": "允许本机字体"
 }

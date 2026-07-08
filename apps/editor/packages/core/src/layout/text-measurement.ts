@@ -1,5 +1,6 @@
 import type { SceneNode } from '@open-pencil/scene-graph'
 
+import { DEFAULT_FONT_FAMILY } from '#core/constants'
 import { weightToStyle } from '#core/text/fonts'
 import { measureTextWithOpenType } from '#core/text/opentype'
 
@@ -17,7 +18,7 @@ export function estimateTextSize(
   maxWidth?: number
 ): { width: number; height: number } {
   const fontSize = node.fontSize || 14
-  const family = node.fontFamily || 'Inter'
+  const family = node.fontFamily || DEFAULT_FONT_FAMILY
   const style = weightToStyle(node.fontWeight || 400, node.italic)
   const text = node.text || ''
 

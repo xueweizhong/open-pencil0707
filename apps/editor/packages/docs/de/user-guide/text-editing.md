@@ -59,7 +59,7 @@ Die Schriftauswahl im Typografie-Bereich bietet Suchfilter, Schriftvorschau und 
 
 ## Schriftquellen
 
-- **Standardschrift** — Inter wird automatisch geladen
+- **Standardschrift** — standardmäßig wird die System-UI-Schrift des Desktops verwendet
 - **Desktop** — Systemschriften werden automatisch erkannt
 - **Browser** — Systemschriften werden in Chrome und Edge unterstützt
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
   FolderOpen,
   Grid2X2,
@@ -103,14 +103,52 @@ export function DesignProjectsPage({
     });
   };
 
-  const clearSelection = () => {
+  const clearSelection = useCallback(() => {
     setSelectedProjectIds(new Set());
-  };
+  }, []);
 
-  const closeBatchActions = () => {
+  const closeBatchActions = useCallback(() => {
     setBatchActionsOpen(false);
     clearSelection();
     setDeleteConfirmActive(false);
+  }, [clearSelection]);
+
+  useEffect(() => {
+    if (!batchActionsOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      closeBatchActions();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [batchActionsOpen, closeBatchActions]);
+
+  const handlePagePointerDown = (event: PointerEvent<HTMLElement>) => {
+    if (!batchActionsOpen || event.button !== 0) return;
+    if (!(event.target instanceof Element)) return;
+
+    const interactiveArea = event.target.closest(
+      [
+        "button",
+        "a",
+        "input",
+        "textarea",
+        "select",
+        "[role='button']",
+        ".gtw-design-batch-bar",
+        ".gtw-design-section-tools",
+        ".gtw-design-project-card",
+        ".gtw-design-project-row",
+        ".gtw-design-directory-warning",
+        ".gtw-design-project-empty",
+      ].join(","),
+    );
+    if (interactiveArea) return;
+
+    closeBatchActions();
   };
 
   const handleDeleteSelectedProjects = async () => {
@@ -128,7 +166,11 @@ export function DesignProjectsPage({
   };
 
   return (
-    <section className="gtw-design-projects-page" aria-label="设计项目首页">
+    <section
+      className="gtw-design-projects-page"
+      aria-label="设计项目首页"
+      onPointerDown={handlePagePointerDown}
+    >
       <div className="gtw-design-projects-hero">
         <div className="gtw-design-projects-heading">
           <h1>设计项目</h1>

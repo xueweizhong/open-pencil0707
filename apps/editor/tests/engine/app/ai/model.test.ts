@@ -1,7 +1,11 @@
-import { describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, test } from 'bun:test'
 
-import { resolveLanguageModelID } from '@/app/ai/chat/model'
+import { aiHTTPRuntime, resolveLanguageModelID } from '@/app/ai/chat/model'
 import { normalizeOpenRouterModel } from '@/app/ai/chat/provider-models'
+
+afterEach(() => {
+  Reflect.deleteProperty(globalThis, 'window')
+})
 
 describe('resolveLanguageModelID', () => {
   test('uses the selected OpenRouter model when no custom model is configured', () => {
@@ -44,5 +48,17 @@ describe('normalizeOpenRouterModel', () => {
         supported_parameters: []
       })
     ).toBeNull()
+  })
+})
+
+describe('aiHTTPRuntime', () => {
+  test('uses the desktop host bridge when the editor runs inside the workbench shell', () => {
+    const parent = {}
+    globalThis.window = {
+      parent,
+      __TAURI_INTERNALS__: {},
+    } as Window & typeof globalThis
+
+    expect(aiHTTPRuntime()).toBe('desktop-host')
   })
 })

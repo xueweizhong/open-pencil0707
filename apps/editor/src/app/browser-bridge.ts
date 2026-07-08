@@ -1,5 +1,6 @@
 import type { ChatTransport, UIMessage } from 'ai'
 
+import type { AIHTTPRuntime } from '@/app/ai/chat/model'
 import type { EditorStore } from '@/app/editor/session/create'
 
 export interface OpenPencilTestHooks {
@@ -10,6 +11,7 @@ export interface OpenPencilTestHooks {
 
 export interface OpenPencilWindowAPI {
   getStore?: () => EditorStore
+  getAIHTTPRuntime?: () => AIHTTPRuntime
   setChatTransport?: (factory: () => ChatTransport<UIMessage>) => void
   openFile?: (path: string) => Promise<void>
   test?: OpenPencilTestHooks
@@ -41,6 +43,10 @@ export function exposeChatTransportOverride(
   setChatTransport: (factory: () => ChatTransport<UIMessage>) => void
 ) {
   windowApi().setChatTransport = setChatTransport
+}
+
+export function exposeAIHTTPRuntime(getAIHTTPRuntime: () => AIHTTPRuntime) {
+  windowApi().getAIHTTPRuntime = getAIHTTPRuntime
 }
 
 export function setOpenPencilOpenFileHandler(openFile: (path: string) => Promise<void>) {

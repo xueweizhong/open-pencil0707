@@ -6,9 +6,10 @@ use std::{
     collections::{BTreeMap, HashSet},
     fs,
     path::{Path, PathBuf},
-    sync::OnceLock,
+    sync::{Mutex, OnceLock},
 };
 use tauri::AppHandle;
+use tokio::sync::Mutex as AsyncMutex;
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -19,7 +20,38 @@ pub struct FontFamily {
     styles: Vec<String>,
 }
 
-static FONT_CACHE: OnceLock<Vec<FontFamily>> = OnceLock::new();
+static FONT_CACHE: OnceLock<Mutex<Option<Vec<FontFamily>>>> = OnceLock::new();
+static FONT_BYTES_CACHE: OnceLock<Mutex<BTreeMap<String, Vec<u8>>>> = OnceLock::new();
+static FONT_LOAD_QUEUE: OnceLock<AsyncMutex<()>> = OnceLock::new();
+
+pub fn clear_font_runtime_cache() {
+    if let Some(cache) = FONT_CACHE.get() {
+        if let Ok(mut cache) = cache.lock() {
+            *cache = None;
+        }
+    }
+    if let Some(cache) = FONT_BYTES_CACHE.get() {
+        if let Ok(mut cache) = cache.lock() {
+            cache.clear();
+        }
+    }
+}
+
+fn font_cache() -> &'static Mutex<Option<Vec<FontFamily>>> {
+    FONT_CACHE.get_or_init(|| Mutex::new(None))
+}
+
+fn font_bytes_cache() -> &'static Mutex<BTreeMap<String, Vec<u8>>> {
+    FONT_BYTES_CACHE.get_or_init(|| Mutex::new(BTreeMap::new()))
+}
+
+fn font_load_queue() -> &'static AsyncMutex<()> {
+    FONT_LOAD_QUEUE.get_or_init(|| AsyncMutex::new(()))
+}
+
+fn font_cache_key(family: &str, style: &str) -> String {
+    format!("{family}\0{style}")
+}
 
 fn font_style_name(font: &font_kit::font::Font) -> String {
     let props = font.properties();
@@ -99,15 +131,6 @@ fn managed_fonts_root(app: &AppHandle) -> Result<PathBuf, String> {
     resolve_inside_directory(&materials, "online/font")
 }
 
-fn managed_font_paths(app: &AppHandle) -> Vec<PathBuf> {
-    let Ok(root) = managed_fonts_root(app) else {
-        return Vec::new();
-    };
-    let mut paths = Vec::new();
-    collect_font_paths(&root, &mut paths);
-    paths
-}
-
 fn managed_font_display_names(root: &Path) -> BTreeMap<String, String> {
     let index_path = root.join(".gaotuya-downloads.json");
     let Ok(raw) = fs::read_to_string(index_path) else {
@@ -132,10 +155,50 @@ fn managed_font_display_names(root: &Path) -> BTreeMap<String, String> {
         .collect()
 }
 
+fn read_managed_font_index(root: &Path) -> Option<Value> {
+    let index_path = root.join(".gaotuya-downloads.json");
+    let raw = fs::read_to_string(index_path).ok()?;
+    serde_json::from_str::<Value>(&raw).ok()
+}
+
+fn managed_font_candidates_from_index(root: &Path, family: &str, style: &str) -> Vec<PathBuf> {
+    let Some(index) = read_managed_font_index(root) else {
+        return Vec::new();
+    };
+    let Some(files) = index.get("files").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    files
+        .iter()
+        .filter_map(|(key, metadata)| {
+            let indexed_family = metadata.get("family").and_then(Value::as_str)?;
+            if indexed_family != family {
+                return None;
+            }
+            let indexed_style = metadata
+                .get("style")
+                .and_then(Value::as_str)
+                .unwrap_or("Regular");
+            if indexed_style != style {
+                return None;
+            }
+            let relative_path = metadata
+                .get("relativePath")
+                .and_then(Value::as_str)
+                .unwrap_or(key);
+            resolve_inside_directory(root, relative_path).ok()
+        })
+        .filter(|path| is_supported_font_path(path) && path.is_file())
+        .collect()
+}
+
 fn enumerate_managed_fonts(app: &AppHandle) -> Vec<FontFamily> {
     let Ok(root) = managed_fonts_root(app) else {
         return Vec::new();
     };
+    if let Some(indexed) = enumerate_managed_fonts_from_index(&root) {
+        return indexed;
+    }
     let display_names_by_path = managed_font_display_names(&root);
     let mut by_family: BTreeMap<String, (Option<String>, HashSet<String>)> = BTreeMap::new();
     let mut paths = Vec::new();
@@ -155,7 +218,9 @@ fn enumerate_managed_fonts(app: &AppHandle) -> Vec<FontFamily> {
             .and_then(|relative_path| display_names_by_path.get(relative_path))
             .filter(|display_name| display_name.as_str() != family)
             .cloned();
-        let entry = by_family.entry(family).or_insert_with(|| (None, HashSet::new()));
+        let entry = by_family
+            .entry(family)
+            .or_insert_with(|| (None, HashSet::new()));
         if entry.0.is_none() {
             entry.0 = display_name;
         }
@@ -173,6 +238,64 @@ fn enumerate_managed_fonts(app: &AppHandle) -> Vec<FontFamily> {
             }
         })
         .collect()
+}
+
+fn enumerate_managed_fonts_from_index(root: &Path) -> Option<Vec<FontFamily>> {
+    let index = read_managed_font_index(root)?;
+    let files = index.get("files").and_then(Value::as_object)?;
+    let mut by_family: BTreeMap<String, (Option<String>, HashSet<String>)> = BTreeMap::new();
+    for (key, metadata) in files {
+        let family = metadata.get("family").and_then(Value::as_str)?.trim();
+        if family.is_empty() {
+            continue;
+        }
+        let relative_path = metadata
+            .get("relativePath")
+            .and_then(Value::as_str)
+            .unwrap_or(key);
+        let Ok(path) = resolve_inside_directory(root, relative_path) else {
+            continue;
+        };
+        if !is_supported_font_path(&path) || !path.is_file() {
+            continue;
+        }
+        let display_name = metadata
+            .get("familyDisplayName")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty() && *value != family)
+            .map(ToOwned::to_owned);
+        let style = metadata
+            .get("style")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or("Regular");
+        let entry = by_family
+            .entry(family.to_string())
+            .or_insert_with(|| (None, HashSet::new()));
+        if entry.0.is_none() {
+            entry.0 = display_name;
+        }
+        entry.1.insert(style.to_string());
+    }
+    if by_family.is_empty() {
+        return None;
+    }
+    Some(
+        by_family
+            .into_iter()
+            .map(|(family, (display_name, styles))| {
+                let mut styles = styles.into_iter().collect::<Vec<_>>();
+                styles.sort();
+                FontFamily {
+                    family,
+                    display_name,
+                    styles,
+                }
+            })
+            .collect(),
+    )
 }
 
 fn merge_font_families(
@@ -205,15 +328,20 @@ fn merge_font_families(
 
 #[tauri::command]
 pub async fn list_system_fonts(app: AppHandle) -> Vec<FontFamily> {
-    let system_fonts = if let Some(cached) = FONT_CACHE.get() {
-        cached.clone()
-    } else {
-        let families = tauri::async_runtime::spawn_blocking(enumerate_system_fonts)
-            .await
-            .unwrap_or_default();
-        let _ = FONT_CACHE.set(families.clone());
-        families
-    };
+    let cached_system_fonts = font_cache().lock().ok().and_then(|cache| cache.clone());
+    if let Some(cached) = cached_system_fonts {
+        let managed_fonts =
+            tauri::async_runtime::spawn_blocking(move || enumerate_managed_fonts(&app))
+                .await
+                .unwrap_or_default();
+        return merge_font_families(cached, managed_fonts);
+    }
+    let system_fonts = tauri::async_runtime::spawn_blocking(enumerate_system_fonts)
+        .await
+        .unwrap_or_default();
+    if let Ok(mut cache) = font_cache().lock() {
+        *cache = Some(system_fonts.clone());
+    }
     let managed_fonts = tauri::async_runtime::spawn_blocking(move || enumerate_managed_fonts(&app))
         .await
         .unwrap_or_default();
@@ -221,7 +349,17 @@ pub async fn list_system_fonts(app: AppHandle) -> Vec<FontFamily> {
 }
 
 fn load_managed_font_blocking(app: AppHandle, family: &str, style: &str) -> Option<Vec<u8>> {
-    for path in managed_font_paths(&app) {
+    let Ok(root) = managed_fonts_root(&app) else {
+        return None;
+    };
+    for path in managed_font_candidates_from_index(&root, family, style) {
+        if let Ok(bytes) = fs::read(path) {
+            return Some(bytes);
+        }
+    }
+    let mut paths = Vec::new();
+    collect_font_paths(&root, &mut paths);
+    for path in paths {
         let Ok(font) = Handle::from_path(path.clone(), 0).load() else {
             continue;
         };
@@ -284,11 +422,29 @@ pub async fn load_system_font(
     family: String,
     style: String,
 ) -> Result<Vec<u8>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    let cache_key = font_cache_key(&family, &style);
+    if let Ok(cache) = font_bytes_cache().lock() {
+        if let Some(bytes) = cache.get(&cache_key) {
+            return Ok(bytes.clone());
+        }
+    }
+
+    let _guard = font_load_queue().lock().await;
+    if let Ok(cache) = font_bytes_cache().lock() {
+        if let Some(bytes) = cache.get(&cache_key) {
+            return Ok(bytes.clone());
+        }
+    }
+
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
         load_managed_font_blocking(app, &family, &style)
             .map(Ok)
             .unwrap_or_else(|| load_system_font_blocking(family, style))
     })
     .await
-    .map_err(|e| format!("Font load task failed: {e}"))?
+    .map_err(|e| format!("Font load task failed: {e}"))??;
+    if let Ok(mut cache) = font_bytes_cache().lock() {
+        cache.insert(cache_key, bytes.clone());
+    }
+    Ok(bytes)
 }

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { FontPickerRoot } from '@open-pencil/vue'
+import { FontPickerRoot, useI18n } from '@open-pencil/vue'
 
 import { useSelectUI } from '@/components/ui/select'
 import { usePopoverUI } from '@/components/ui/popover'
 import {
   listFamilies,
   loadFont,
+  fontLibraryVersion,
   localFontAccessState,
   requestLocalFontAccess
 } from '@/app/editor/fonts'
@@ -17,6 +18,7 @@ import type { FontPickerUi } from '@open-pencil/vue'
 
 const modelValue = defineModel<string>({ required: true })
 const emit = defineEmits<{ select: [family: string] }>()
+const { dialogs, panels } = useI18n()
 
 const cls = usePopoverUI({
   content: 'w-[var(--reka-combobox-trigger-width)] min-w-56 overflow-hidden p-0'
@@ -49,6 +51,19 @@ function loadPreviewFont(family: string, source: string) {
   previewFontLoads.add(family)
   void loadFont(family)
 }
+
+function sourceLabel(source: string) {
+  const labels: Record<string, string> = {
+    local: dialogs.value.fontSourceLocal,
+    bundled: dialogs.value.fontSourceBundled,
+    fallback: dialogs.value.fontSourceFallback,
+    google: dialogs.value.fontSourceGoogle,
+    fontsource: dialogs.value.fontSourceFontsource,
+    bunny: dialogs.value.fontSourceBunny,
+    fontshare: dialogs.value.fontSourceFontshare
+  }
+  return labels[source] ?? source
+}
 </script>
 
 <template>
@@ -57,8 +72,17 @@ function loadPreviewFont(family: string, source: string) {
     data-test-id="font-picker-root"
     :list-families="listFamilies"
     :local-font-access="localFontAccess"
+    :refresh-key="fontLibraryVersion"
     :ui="ui"
-    empty-fonts-hint="Use the desktop app or Chrome/Edge to access system fonts."
+    :search-placeholder="panels.searchFonts"
+    :empty-search-text="panels.noFontsFound"
+    :empty-fonts-text="panels.noLocalFontsAvailable"
+    :empty-fonts-hint="panels.localFontsDesktopHint"
+    :prompt-text="panels.localFontsAccessPrompt"
+    :denied-text="panels.localFontsAccessDenied"
+    :unsupported-text="panels.localFontsUnsupported"
+    :loading-text="panels.loadingFonts"
+    :allow-local-fonts-text="panels.allowLocalFonts"
     @select="emit('select', $event)"
   >
     <template #trigger="{ displayName }">
@@ -78,9 +102,9 @@ function loadPreviewFont(family: string, source: string) {
         <span v-else class="size-3 shrink-0" />
         <span class="truncate" :style="{ fontFamily: `'${family}', sans-serif` }">{{ displayName }}</span>
         <span
-          class="font-sans ml-auto shrink-0 rounded bg-input px-1.5 py-0.5 text-[9px] uppercase text-muted"
+          class="font-sans ml-auto shrink-0 rounded bg-input px-1.5 py-0.5 text-[9px] text-muted"
         >
-          {{ source }}
+          {{ sourceLabel(source) }}
         </span>
       </div>
     </template>

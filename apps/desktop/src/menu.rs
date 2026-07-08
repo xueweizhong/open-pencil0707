@@ -121,6 +121,22 @@ fn build_simple_menu<R: tauri::Runtime>(
     builder.build()
 }
 
+fn build_simple_menu_with_accelerators<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    label: &str,
+    items: &[(&str, &str, Option<&str>)],
+) -> tauri::Result<Submenu<R>> {
+    let mut builder = SubmenuBuilder::new(app, label);
+    for (id, item_label, accelerator) in items {
+        let mut item = MenuItemBuilder::new(*item_label).id(*id);
+        if let Some(accelerator) = accelerator {
+            item = item.accelerator(*accelerator);
+        }
+        builder = builder.item(&item.build(app)?);
+    }
+    builder.build()
+}
+
 fn build_ai_studio_menus<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
 ) -> tauri::Result<Vec<Submenu<R>>> {
@@ -167,13 +183,14 @@ fn build_workbench_menus<R: tauri::Runtime>(
                 ("workbench.open-editor", "打开模板编辑器"),
             ],
         )?,
-        build_simple_menu(
+        build_simple_menu_with_accelerators(
             app,
             "视图",
             &[
-                ("workbench.home", "工作台"),
-                ("workbench.resources", "资源中心"),
-                ("workbench.settings", "全局设置"),
+                ("workbench.home", "工作台", None),
+                ("workbench.resources", "资源中心", None),
+                ("workbench.settings", "全局设置", None),
+                ("workbench.reload", "重新载入", Some("CmdOrCtrl+R")),
             ],
         )?,
     ])

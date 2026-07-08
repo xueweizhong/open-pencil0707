@@ -425,11 +425,47 @@ fn read_open_pencil_design_file(root: &Path, relative_path: &str) -> Option<Desi
 }
 
 fn ensure_design_project_preview(root: &Path, relative_path: &str) -> Option<String> {
-    if !relative_path.to_ascii_lowercase().ends_with(".fig") {
+    if !is_supported_thumbnail_design_file(relative_path) {
         return None;
     }
 
     let path = resolve_inside_directory(root, relative_path).ok()?;
+    let preview_relative_path =
+        format!(".gaotuya-previews/{}.png", relative_path.replace('/', "__"));
+    let preview_path = resolve_inside_directory(root, &preview_relative_path).ok()?;
+    if is_fresh_design_project_preview(&path, &preview_path) {
+        return Some(preview_relative_path);
+    }
+
+    let bytes = extract_design_file_thumbnail(&path, relative_path)?;
+    if bytes.is_empty() {
+        let _ = fs::remove_file(preview_path);
+        return None;
+    }
+    if !is_meaningful_png_preview(&bytes) {
+        let _ = fs::remove_file(preview_path);
+        return None;
+    }
+    if let Some(parent) = preview_path.parent() {
+        fs::create_dir_all(parent).ok()?;
+    }
+    fs::write(preview_path, bytes).ok()?;
+    Some(preview_relative_path)
+}
+
+fn is_supported_thumbnail_design_file(relative_path: &str) -> bool {
+    let normalized = relative_path.to_ascii_lowercase();
+    normalized.ends_with(".fig") || normalized.ends_with(".pen")
+}
+
+fn extract_design_file_thumbnail(path: &Path, relative_path: &str) -> Option<Vec<u8>> {
+    if relative_path.to_ascii_lowercase().ends_with(".pen") {
+        return extract_pen_thumbnail(path);
+    }
+    extract_fig_thumbnail(path)
+}
+
+fn extract_fig_thumbnail(path: &Path) -> Option<Vec<u8>> {
     let file = fs::File::open(path).ok()?;
     let mut archive = zip::ZipArchive::new(file).ok()?;
     let mut thumbnail = archive.by_name("thumbnail.png").ok()?;
@@ -440,22 +476,46 @@ fn ensure_design_project_preview(root: &Path, relative_path: &str) -> Option<Str
         .take(5 * 1024 * 1024)
         .read_to_end(&mut bytes)
         .ok()?;
-    if bytes.is_empty() {
-        return None;
-    }
+    Some(bytes)
+}
 
-    let preview_relative_path =
-        format!(".gaotuya-previews/{}.png", relative_path.replace('/', "__"));
-    let preview_path = resolve_inside_directory(root, &preview_relative_path).ok()?;
-    if !is_meaningful_png_preview(&bytes) {
-        let _ = fs::remove_file(preview_path);
+fn extract_pen_thumbnail(path: &Path) -> Option<Vec<u8>> {
+    let raw = fs::read_to_string(path).ok()?;
+    let parsed = serde_json::from_str::<serde_json::Value>(&raw).ok()?;
+    let thumbnail = parsed.get("thumbnail")?;
+    if thumbnail
+        .get("mimeType")
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|mime_type| mime_type != "image/png")
+    {
         return None;
     }
-    if let Some(parent) = preview_path.parent() {
-        fs::create_dir_all(parent).ok()?;
+    let data_base64 = thumbnail.get("dataBase64")?.as_str()?.trim();
+    if data_base64.is_empty() {
+        return None;
     }
-    fs::write(preview_path, bytes).ok()?;
-    Some(preview_relative_path)
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD
+        .decode(data_base64)
+        .ok()
+}
+
+fn is_fresh_design_project_preview(design_path: &Path, preview_path: &Path) -> bool {
+    let Ok(preview_bytes) = fs::read(preview_path) else {
+        return false;
+    };
+    if !is_meaningful_png_preview(&preview_bytes) {
+        return false;
+    }
+    let Ok(design_modified) = fs::metadata(design_path).and_then(|metadata| metadata.modified())
+    else {
+        return false;
+    };
+    let Ok(preview_modified) = fs::metadata(preview_path).and_then(|metadata| metadata.modified())
+    else {
+        return false;
+    };
+    preview_modified >= design_modified
 }
 
 fn is_meaningful_png_preview(bytes: &[u8]) -> bool {
@@ -536,6 +596,7 @@ pub fn configured_directories_snapshot(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use base64::Engine as _;
     use std::path::Path;
 
     #[test]
@@ -606,6 +667,54 @@ mod tests {
             fs::read(temp.path().join(".gaotuya-previews/未命名设计.fig.png")).unwrap(),
             thumbnail
         );
+    }
+
+    #[test]
+    fn reuses_fresh_fig_thumbnail_preview_cache() {
+        let temp = tempfile::tempdir().unwrap();
+        let fig_path = temp.path().join("cached.fig");
+        let thumbnail = png_fixture_header(400, 225);
+        write_fig_fixture(&fig_path, &thumbnail);
+
+        let preview_path = ensure_design_project_preview(temp.path(), "cached.fig").unwrap();
+        let preview_absolute_path = temp.path().join(&preview_path);
+        let first_modified = fs::metadata(&preview_absolute_path).unwrap().modified().unwrap();
+
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+
+        assert_eq!(
+            ensure_design_project_preview(temp.path(), "cached.fig"),
+            Some(preview_path.clone())
+        );
+        assert_eq!(
+            fs::metadata(&preview_absolute_path).unwrap().modified().unwrap(),
+            first_modified
+        );
+    }
+
+    #[test]
+    fn extracts_pen_thumbnail_to_project_preview_cache() {
+        let temp = tempfile::tempdir().unwrap();
+        let pen_path = temp.path().join("启动页.pen");
+        let thumbnail = png_fixture_header(320, 180);
+        fs::write(
+            &pen_path,
+            serde_json::json!({
+                "version": "2.8",
+                "thumbnail": {
+                    "mimeType": "image/png",
+                    "dataBase64": base64::engine::general_purpose::STANDARD.encode(&thumbnail)
+                },
+                "children": []
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        let preview_path = ensure_design_project_preview(temp.path(), "启动页.pen").unwrap();
+
+        assert_eq!(preview_path, ".gaotuya-previews/启动页.pen.png");
+        assert_eq!(fs::read(temp.path().join(preview_path)).unwrap(), thumbnail);
     }
 
     #[test]

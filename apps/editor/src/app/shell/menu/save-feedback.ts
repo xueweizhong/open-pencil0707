@@ -1,5 +1,8 @@
 import type { EditorStore } from '@/app/editor/session'
-import { saveAutosaveEnabledSetting } from '@/app/editor/session/autosave-storage'
+import {
+  notifyHostAutosaveEnabledSetting,
+  saveAutosaveEnabledSetting
+} from '@/app/editor/session/autosave-storage'
 import { toast } from '@/app/shell/ui'
 
 type SaveStore = Pick<
@@ -30,6 +33,7 @@ export async function saveAsWithToast(store: SaveStore) {
 export function setAutosaveWithToast(store: SaveStore, enabled: boolean) {
   store.state.autosaveEnabled = enabled
   saveAutosaveEnabledSetting(enabled)
+  notifyHostAutosaveEnabledSetting(enabled)
   if (!enabled) {
     toast.info('自动保存已关闭')
     return

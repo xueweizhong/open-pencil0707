@@ -12,6 +12,7 @@ import {
   readLocalLogoAsset,
   type LocalLogoAsset
 } from '@/app/gaotuya-tools/logo-library'
+import { autoMatchLinkedLogosFromTemplateSchoolField } from '@/app/gaotuya-tools/logo-auto-match'
 import { applyLogoImageToNamedLinkedLogosWithUndo } from '@/app/gaotuya-tools/logo-sync'
 import { GAOTUYA_LOGO_KEY, readLogoData, upsertGaotuyaPluginData } from '@/app/gaotuya-tools/metadata'
 import { useHostLogo } from '@/app/shell/host-profile'
@@ -71,7 +72,13 @@ function onSafePaddingChange(event: Event) {
 }
 
 function onLinkedByNameChange(event: Event) {
-  updateLogoData({ linkedByName: (event.target as HTMLInputElement).checked })
+  const linkedByName = (event.target as HTMLInputElement).checked
+  updateLogoData({ linkedByName })
+  if (linkedByName) {
+    void autoMatchLinkedLogosFromTemplateSchoolField(store, {
+      label: 'Auto match logo'
+    })
+  }
 }
 
 function fillAlignmentForLogoAlign(align: NonNullable<ReturnType<typeof readLogoData>>['align']): PatternAlignment {

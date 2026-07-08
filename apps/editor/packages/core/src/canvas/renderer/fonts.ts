@@ -15,6 +15,21 @@ export function getFontProvider(r: SkiaRenderer) {
   return r.isDestroyed() || !r.fontProvider ? null : r.fontProvider
 }
 
+function setCanvasUiTypeface(r: SkiaRenderer, fontData: ArrayBuffer): boolean {
+  const typeface = r.ck.Typeface.MakeFreeTypeFaceFromData(fontData)
+  if (!typeface) return false
+
+  r.labelFont?.delete()
+  r.sizeFont?.delete()
+  r.sectionTitleFont?.delete()
+  r.componentLabelFont?.delete()
+  r.labelFont = new r.ck.Font(typeface, LABEL_FONT_SIZE)
+  r.sizeFont = new r.ck.Font(typeface, SIZE_FONT_SIZE)
+  r.sectionTitleFont = new r.ck.Font(typeface, SECTION_TITLE_FONT_SIZE)
+  r.componentLabelFont = new r.ck.Font(typeface, COMPONENT_LABEL_FONT_SIZE)
+  return true
+}
+
 export async function loadFonts(
   r: SkiaRenderer,
   onFallbackFontsLoaded?: () => void
@@ -32,18 +47,18 @@ export async function loadFonts(
     const typeface = r.ck.Typeface.MakeFreeTypeFaceFromData(fontData)
     if (typeface) {
       r.textFont?.delete()
-      r.labelFont?.delete()
-      r.sizeFont?.delete()
-      r.sectionTitleFont?.delete()
-      r.componentLabelFont?.delete()
       r.textFont = new r.ck.Font(typeface, DEFAULT_FONT_SIZE)
-      r.labelFont = new r.ck.Font(typeface, LABEL_FONT_SIZE)
-      r.sizeFont = new r.ck.Font(typeface, SIZE_FONT_SIZE)
-      r.sectionTitleFont = new r.ck.Font(typeface, SECTION_TITLE_FONT_SIZE)
-      r.componentLabelFont = new r.ck.Font(typeface, COMPONENT_LABEL_FONT_SIZE)
+      setCanvasUiTypeface(r, fontData)
       r.profiler.setTypeface(typeface)
     }
     r.fontMgr = r.ck.FontMgr.FromData(fontData) ?? null
+  }
+
+  const uiFontFamily = await fontManager.ensureCanvasUIFont()
+  if (r.isDestroyed()) return
+  if (uiFontFamily) {
+    const uiFontData = fontManager.loadedData(uiFontFamily, 'Regular')
+    if (uiFontData) setCanvasUiTypeface(r, uiFontData)
   }
 
   r.fontsLoaded = true

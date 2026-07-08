@@ -1,3 +1,5 @@
+import { DEFAULT_FONT_FAMILY } from '#core/constants'
+
 export interface ParsedFontStyle {
   weight: number
   italic: boolean
@@ -49,7 +51,7 @@ export function fontFaceFromFigmaFontName(fontName: {
 }): FontFaceRef {
   const style = fontName.style ?? 'Regular'
   return {
-    family: fontName.family ?? 'Inter',
+    family: fontName.family ?? DEFAULT_FONT_FAMILY,
     style,
     postscriptName: fontName.postscript,
     ...parseFontStyle(style)
