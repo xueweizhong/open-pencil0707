@@ -4,7 +4,6 @@ import jsxReference from './tools/prompts/jsx-reference.md'
 export { randomHex, randomInt, randomIndex } from './random'
 
 export * from './constants'
-
 export { createDefaultEditorState, createEditor, EDITOR_TOOLS, TOOL_SHORTCUTS } from './editor'
 export type {
   Editor,
@@ -133,7 +132,12 @@ export type {
   TypographyStyle
 } from './rpc'
 export { SkiaRenderer, type RenderOverlays } from './canvas'
-export { LabelCache, type CachedSection, type CachedComponent } from './canvas/labels/cache'
+export {
+  LabelCache,
+  type CachedSection,
+  type CachedComponent,
+  type CachedFrame
+} from './canvas/labels/cache'
 export {
   RenderProfiler,
   FrameStats,

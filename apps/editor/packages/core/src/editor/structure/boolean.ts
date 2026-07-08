@@ -80,13 +80,13 @@ export function booleanOperationSelected(
 function operationLabel(operation: BooleanOperation) {
   switch (operation) {
     case 'UNION':
-      return 'Union'
+      return '并集'
     case 'SUBTRACT':
-      return 'Subtract'
+      return '减去顶层'
     case 'INTERSECT':
-      return 'Intersect'
+      return '交集'
     case 'EXCLUDE':
-      return 'Exclude'
+      return '排除重叠'
     default: {
       const exhaustive: never = operation
       return exhaustive

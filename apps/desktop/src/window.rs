@@ -50,10 +50,19 @@ pub fn sync_window_appearance(
 }
 
 pub fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
+    activate_app(app);
+
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+    }
+}
+
+fn activate_app<R: Runtime>(app: &AppHandle<R>) {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
     }
 }
 
@@ -91,6 +100,7 @@ pub fn install_window_lifecycle(app: &mut tauri::App) -> tauri::Result<()> {
     }
 
     install_tray(app)?;
+    show_main_window(app.handle());
     Ok(())
 }
 

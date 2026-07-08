@@ -10,6 +10,7 @@ import type {
 import { copyFills, copyStrokes, copyEffects } from '@open-pencil/scene-graph/copy'
 import { computeBounds } from '@open-pencil/scene-graph/geometry'
 import { computeImageHash } from '@open-pencil/scene-graph/images'
+import { defaultNodeName } from '@open-pencil/scene-graph/node-defaults'
 import type { Rect, Vector } from '@open-pencil/scene-graph/primitives'
 
 import type { SkiaRenderer } from '#core/canvas'
@@ -434,7 +435,7 @@ export class FigmaAPI implements NodeProxyHost {
   private _flattenPlaceholder(nodes: CoreSceneNode[], parentId: string): CoreSceneNode {
     const first = nodes[0]
     return this.graph.createNode('VECTOR', parentId, {
-      name: 'Flatten',
+      name: defaultNodeName('VECTOR'),
       x: first.x,
       y: first.y,
       width: first.width,

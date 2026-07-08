@@ -29,8 +29,8 @@
 }
 
 @theme {
-  --color-panel: #1f1f1f;
-  --color-canvas: #1f1f1f;
+  --color-panel: #171717;
+  --color-canvas: #171717;
   --color-border: #383838;
   --color-hover: #333333;
   --color-accent: #3b82f6;
@@ -52,7 +52,7 @@
   --color-code-punctuation: #888888;
   --color-checkerboard: #2c2c2c;
   --color-checkerboard-muted: #444444;
-  --color-ruler-bg: rgb(36, 36, 36);
+  --color-ruler-bg: #171717;
   --color-ruler-border: rgb(58, 58, 58);
   --color-ruler-tick: rgb(102, 102, 102);
   --color-ruler-text: rgb(140, 140, 140);
@@ -60,14 +60,14 @@
 }
 
 html[data-theme='light'] {
-  --color-panel: #ffffff;
-  --color-canvas: #f3f4f6;
-  --color-border: #d8dce3;
-  --color-hover: #eef1f5;
+  --color-panel: #f6f6f6;
+  --color-canvas: #f6f6f6;
+  --color-border: #e1e1e1;
+  --color-hover: #f6f6f6;
   --color-accent: #2563eb;
   --color-surface: #202124;
   --color-muted: #6b7280;
-  --color-input: #ffffff;
+  --color-input: #f6f6f6;
   --color-component: #7c3aed;
   --color-warning-bg: rgb(245 158 11 / 0.14);
   --color-warning-border: rgb(245 158 11 / 0.32);
@@ -83,8 +83,8 @@ html[data-theme='light'] {
   --color-code-punctuation: #64748b;
   --color-checkerboard: #d1d5db;
   --color-checkerboard-muted: #e5e7eb;
-  --color-ruler-bg: rgb(255, 255, 255);
-  --color-ruler-border: rgb(216, 220, 227);
+  --color-ruler-bg: #f6f6f6;
+  --color-ruler-border: #e1e1e1;
   --color-ruler-tick: rgb(148, 163, 184);
   --color-ruler-text: rgb(100, 116, 139);
   --color-ruler-label: rgb(255, 255, 255);
@@ -151,4 +151,60 @@ input[type='number'] {
 input[type='number']::-webkit-inner-spin-button,
 input[type='number']::-webkit-outer-spin-button {
   display: none;
+}
+
+[data-test-id='properties-panel'] {
+  --property-control-bg: #e9e9e9;
+  --property-control-bg-hover: #f6f6f6;
+  --property-control-border: transparent;
+  --property-control-border-active: color-mix(in srgb, var(--color-accent) 56%, transparent);
+  --property-section-label: #333333;
+}
+
+html[data-theme='dark'] [data-test-id='properties-panel'] {
+  --property-control-bg: #2a2a2a;
+  --property-control-bg-hover: #303030;
+  --property-control-border-active: color-mix(in srgb, var(--color-accent) 62%, transparent);
+  --property-section-label: var(--color-muted);
+}
+
+[data-test-id='properties-panel']
+  :is(
+    input.bg-input,
+    textarea.bg-input,
+    select.bg-input,
+    [data-layer-edit].bg-input,
+    [data-test-id='scrub-input'].bg-input,
+    [data-test-id='layout-gap-input'].bg-input,
+    .group.bg-input
+  ) {
+  background-color: var(--property-control-bg);
+  border-radius: 6px;
+}
+
+[data-test-id='properties-panel'] button.bg-input,
+[data-test-id='properties-panel'] [role='radiogroup'].bg-input,
+[data-test-id='properties-panel'] [data-reka-select-trigger].bg-input {
+  background-color: transparent;
+}
+
+[data-test-id='properties-panel'] .hover\:bg-hover:hover {
+  background-color: var(--property-control-bg-hover);
+}
+
+[data-test-id='properties-panel'] :is(.bg-input.border-border, .border-border.bg-input) {
+  border-color: var(--property-control-border);
+}
+
+[data-test-id='properties-panel'] :is(.bg-input.focus\:border-accent:focus, .focus\:border-accent.bg-input:focus),
+[data-test-id='properties-panel']
+  :is(.bg-input.focus-within\:border-accent:focus-within, .focus-within\:border-accent.bg-input:focus-within) {
+  border-color: var(--property-control-border-active);
+}
+
+[data-test-id='properties-panel'] input.bg-input,
+[data-test-id='properties-panel'] button.bg-input,
+[data-test-id='properties-panel'] [data-test-id='scrub-input'].bg-input,
+[data-test-id='properties-panel'] .group.bg-input {
+  box-shadow: none;
 }

@@ -5,6 +5,7 @@ export { updateHoverCursor } from '#vue/shared/input/select/hover'
 import type { Editor } from '@open-pencil/core/editor'
 import type { SceneNode } from '@open-pencil/scene-graph'
 
+import { tryStartLinearGradientDrag } from '#vue/shared/input/gradient'
 import { tryStartResize } from '#vue/shared/input/resize'
 import { createSelectionMoveDrag, selectionIsLocked } from '#vue/shared/input/select/move'
 import type { DragState } from '#vue/shared/input/types'
@@ -40,6 +41,12 @@ export function handleSelectDown(
   if (editor.state.editingTextId) editor.commitTextEdit()
 
   if (tryStartRotation(cx, cy)) return
+
+  const gradientDrag = tryStartLinearGradientDrag(cx, cy, editor)
+  if (gradientDrag) {
+    setDrag(gradientDrag)
+    return
+  }
 
   const resizeDrag = tryStartResize(cx, cy, editor)
   if (resizeDrag) {

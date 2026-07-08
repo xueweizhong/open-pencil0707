@@ -5,6 +5,7 @@ import type { CharacterStyleOverride, SceneNode } from '@open-pencil/scene-graph
 import { fontManager, weightToStyle } from '#core/text/fonts'
 import {
   fontHasGlyphSync,
+  getFontVerticalMetricsSync,
   getGlyphOutlineMetricsSync,
   type OutlineCommand
 } from '#core/text/opentype'
@@ -229,6 +230,21 @@ function verticalOffset(node: SceneNode, contentHeight: number): number {
   }
 }
 
+function lineBaseline(node: SceneNode, line: TextLine, lineH: number): number {
+  let maxAscent = 0
+  let maxDescent = 0
+  for (let index = 0; index < line.text.length; index++) {
+    const style = resolvedGlyphStyle(textStyleAt(node, line.start + index), line.text[index])
+    if (!style) continue
+    const metrics = getFontVerticalMetricsSync(style.fontFamily, styleName(style), style.fontSize)
+    if (!metrics) continue
+    maxAscent = Math.max(maxAscent, metrics.ascent)
+    maxDescent = Math.max(maxDescent, metrics.descent)
+  }
+  if (maxAscent <= 0 || maxDescent < 0) return lineH
+  return lineH * (maxAscent / (maxAscent + maxDescent))
+}
+
 function lineGlyphs(
   node: SceneNode,
   line: TextLine,
@@ -281,7 +297,7 @@ export function textNodeToOutlineLayout(node: SceneNode): TextOutlineLayout | nu
   let maxWidth = 0
 
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
-    const baseline = yOffset + lineIndex * lineH + lineH
+    const baseline = yOffset + lineIndex * lineH + lineBaseline(node, lines[lineIndex], lineH)
     const measured = lineGlyphs(node, lines[lineIndex], baseline, 0)
     if (!measured) return null
     const xOffset = lineOffsetX(node, measured.width)

@@ -13,7 +13,7 @@ export interface UseCanvasOptions {
    *
    * When omitted, the composable falls back to viewport and URL-param logic.
    */
-  showRulers?: boolean
+  showRulers?: boolean | (() => boolean)
   /**
    * Keeps the drawing buffer after presenting frames.
    *

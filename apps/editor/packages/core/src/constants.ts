@@ -17,8 +17,9 @@ export const DEFAULT_SHADOW_COLOR: Color = { r: 0, g: 0, b: 0, a: 0.25 }
 export const SELECTION_COLOR = { r: 0.23, g: 0.51, b: 0.96, a: 1 } satisfies Color
 export const COMPONENT_COLOR = { r: 0.592, g: 0.278, b: 1, a: 1 } satisfies Color
 export const SNAP_COLOR = { r: 1.0, g: 0.0, b: 0.56, a: 1 } satisfies Color
-export const CANVAS_BG_COLOR = { r: 0.96, g: 0.96, b: 0.96, a: 1 } satisfies Color
-export const CANVAS_BG_COLOR_DARK = { r: 0.173, g: 0.173, b: 0.173, a: 1 } satisfies Color // #2c2c2c, Figma-ish dark canvas
+export const FRAME_LABEL_COLOR = { r: 0.45, g: 0.45, b: 0.45, a: 1 } satisfies Color
+export const CANVAS_BG_COLOR = { r: 246 / 255, g: 246 / 255, b: 246 / 255, a: 1 } satisfies Color
+export const CANVAS_BG_COLOR_DARK = { r: 23 / 255, g: 23 / 255, b: 23 / 255, a: 1 } satisfies Color
 
 /**
  * Returns the canvas background to initialize new pages with. Defers
@@ -51,7 +52,7 @@ export function getDefaultCanvasBgColor(): Color {
 export const SNAP_THRESHOLD = 5
 
 export const RULER_SIZE = 20
-export const RULER_BG_COLOR = { r: 0.14, g: 0.14, b: 0.14, a: 1 } satisfies Color
+export const RULER_BG_COLOR = { r: 23 / 255, g: 23 / 255, b: 23 / 255, a: 1 } satisfies Color
 export const RULER_TICK_COLOR = { r: 0.4, g: 0.4, b: 0.4, a: 1 } satisfies Color
 export const RULER_TEXT_COLOR = { r: 0.55, g: 0.55, b: 0.55, a: 1 } satisfies Color
 export const RULER_BADGE_HEIGHT = 14

@@ -12,6 +12,9 @@ const bridgeLogoImageCache = new WeakMap<CanvasKit, Map<string, CKImage | null>>
 const bridgeLogoImageCacheValues = new Set<Map<string, CKImage | null>>()
 const MIN_BRIDGE_LOGO_GAP = 16
 const GAOTUYA_RENDERER_UNREGISTER_KEY = '__gaotuyaNodeRendererUnregister'
+const LOGO_PLACEHOLDER_CELL_SIZE = 8
+const LOGO_PLACEHOLDER_LIGHT = { r: 0.92, g: 0.92, b: 0.92, a: 1 }
+const LOGO_PLACEHOLDER_DARK = { r: 0.78, g: 0.78, b: 0.78, a: 1 }
 
 type GaotuyaRendererGlobal = typeof globalThis & {
   [GAOTUYA_RENDERER_UNREGISTER_KEY]?: () => void
@@ -57,6 +60,9 @@ export function registerGaotuyaNodeRenderers() {
     const logoData = readLogoData(node)
     if (logoData) {
       renderer.renderShape(canvas, node, graph)
+      if (!hasMainLogoImage(node, logoData)) {
+        drawLogoPlaceholderCheckerboard(renderer, canvas, node.width, node.height)
+      }
       if (!logoData.bridgeLogo.visible || !bridgeLogoDataUrl) return true
 
       const image = getBridgeLogoImage(renderer, bridgeLogoDataUrl)
@@ -112,8 +118,10 @@ export function registerGaotuyaNodeRenderers() {
     renderer.fillPaint.setShader(null)
     renderer.fillPaint.setBlendMode(renderer.ck.BlendMode.SrcOver)
     renderer.fillPaint.setAlphaf(1)
-    renderer.fillPaint.setColor(renderer.ck.Color4f(1, 1, 1, 1))
-    canvas.drawRect(renderer.ck.LTRBRect(0, 0, node.width, node.height), renderer.fillPaint)
+    if (!data.transparentBackground) {
+      renderer.fillPaint.setColor(renderer.ck.Color4f(1, 1, 1, 1))
+      canvas.drawRect(renderer.ck.LTRBRect(0, 0, node.width, node.height), renderer.fillPaint)
+    }
 
     renderer.fillPaint.setColor(
       renderer.ck.Color4f(moduleColor.r, moduleColor.g, moduleColor.b, moduleColor.a)
@@ -144,6 +152,58 @@ export function registerGaotuyaNodeRenderers() {
   ;(import.meta as ViteHotImportMeta).hot?.dispose(() => {
     globalScope[GAOTUYA_RENDERER_UNREGISTER_KEY]?.()
   })
+}
+
+export function drawLogoPlaceholderCheckerboard(
+  renderer: SkiaRenderer,
+  canvas: Parameters<Parameters<typeof registerCustomNodeRenderer>[0]>[0]['canvas'],
+  width: number,
+  height: number
+) {
+  renderer.fillPaint.setShader(null)
+  renderer.fillPaint.setAlphaf(1)
+
+  const light = renderer.ck.Color4f(
+    LOGO_PLACEHOLDER_LIGHT.r,
+    LOGO_PLACEHOLDER_LIGHT.g,
+    LOGO_PLACEHOLDER_LIGHT.b,
+    LOGO_PLACEHOLDER_LIGHT.a
+  )
+  const dark = renderer.ck.Color4f(
+    LOGO_PLACEHOLDER_DARK.r,
+    LOGO_PLACEHOLDER_DARK.g,
+    LOGO_PLACEHOLDER_DARK.b,
+    LOGO_PLACEHOLDER_DARK.a
+  )
+
+  renderer.fillPaint.setColor(light)
+  canvas.drawRect(renderer.ck.LTRBRect(0, 0, width, height), renderer.fillPaint)
+
+  renderer.fillPaint.setColor(dark)
+  for (let y = 0; y < height; y += LOGO_PLACEHOLDER_CELL_SIZE) {
+    const row = Math.floor(y / LOGO_PLACEHOLDER_CELL_SIZE)
+    for (let x = 0; x < width; x += LOGO_PLACEHOLDER_CELL_SIZE) {
+      const col = Math.floor(x / LOGO_PLACEHOLDER_CELL_SIZE)
+      if ((row + col) % 2 !== 0) continue
+      canvas.drawRect(
+        renderer.ck.LTRBRect(
+          x,
+          y,
+          Math.min(x + LOGO_PLACEHOLDER_CELL_SIZE, width),
+          Math.min(y + LOGO_PLACEHOLDER_CELL_SIZE, height)
+        ),
+        renderer.fillPaint
+      )
+    }
+  }
+}
+
+function hasMainLogoImage(
+  node: SceneNode,
+  logoData: NonNullable<ReturnType<typeof readLogoData>>
+): boolean {
+  if (logoData.asset?.imageHash) return true
+  return node.fills.some((fill) => fill.visible && fill.type === 'IMAGE' && Boolean(fill.imageHash))
 }
 
 export interface LogoRenderRect {

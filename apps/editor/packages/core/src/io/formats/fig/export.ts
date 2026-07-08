@@ -23,9 +23,9 @@ import {
 
 import { compressFigDataSync } from './compress'
 
-const THUMBNAIL_1X1 = Uint8Array.from(
+const DEFAULT_THUMBNAIL_PNG = Uint8Array.from(
   atob(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg=='
+    'iVBORw0KGgoAAAANSUhEUgAAAZAAAADhCAYAAADmtuMcAAAClklEQVR42u3VoQEAAAjDsP3/7zTwAj4iD9Q0bQcAviICAAYCgIEAYCAAGAgAGAgABgKAgQBgIAAYCAAYCAAGAoCBAGAgABgIABgIAAYCgIEAYCAAGAgAGAgABgKAgQBgIAAYCAAYCAAGAoCBAGAgABgIABgIAAYCgIEAYCAAGAgAGAgABgKAgQBgIABgIAAYCAAGAoCBAGAgAGAgABgIAAYCgIEAYCAAYCAAGAgABgKAgQBgIABgIAAYCAAGAoCBAGAgAGAgABgIAAYCgIEAYCAAYCAAGAgABgKAgQBgIABgIAAYCAAGAoCBAGAgAGAgABgIAAYCgIEAYCAAYCAAGAgABgKAgQBgIABgIAAYCAAGAoCBAGAgIgBgIAAYCAAGAoCBAICBAGAgABgIAAYCgIEAgIEAYCAAGAgABgKAgQCAgQBgIAAYCAAGAoCBAICBAGAgABgIAAYCgIEAgIEAYCAAGAgABgKAgQCAgQBgIAAYCAAGAoCBAICBAGAgABgIAAYCAAYCgIEAYCAAGAgABgIABgKAgQBgIAAYCAAGAgAGAoCBAGAgABgIAAYCAAYCgIEAYCAAGAgABgIABgKAgQBgIAAYCAAGAgAGAoCBAGAgABgIAAYCAAYCgIEAYCAAGAgABiICAAYCgIEAYCAAGAgAGAgABgKAgQBgIAAYCAAYCAAGAoCBAGAgABgIABgIAAYCgIEAYCAAGAgAGAgABgKAgQBgIAAYCAAYCAAGAoCBAGAgABgIABgIAAYCgIEAYCAAGAgAGAgABgKAgQBgIABgIAAYCAAGAoCBAGAgAGAgABgIAAYCgIEAYCAAYCAAGAgABgKAgQBgIABgIAAYCAAGAoCBAGAgAGAgABgIAAYCgIEAYCAAYCAAGAgABgKAgQBgIABgIAAYCAAGAoCBAGAgQgBgIAAYCAAGAoCBAMBZElPeglVBWIcAAAAASUVORK5CYII='
   ),
   (c) => c.charCodeAt(0)
 )
@@ -91,21 +91,21 @@ async function renderFigThumbnail(
   renderHeadless = false
 ): Promise<Uint8Array> {
   const pageIds = thumbnailPageCandidates(graph, pageId)
-  if (pageIds.length === 0) return THUMBNAIL_1X1
+  if (pageIds.length === 0) return DEFAULT_THUMBNAIL_PNG
   if (ck && renderer) {
     for (const id of pageIds) {
       const thumbnail = renderThumbnail(ck, renderer, graph, id, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT)
       if (thumbnail) return thumbnail
     }
-    return THUMBNAIL_1X1
+    return DEFAULT_THUMBNAIL_PNG
   }
-  if (!renderHeadless || IS_BROWSER || IS_TAURI) return THUMBNAIL_1X1
+  if (!renderHeadless || IS_BROWSER || IS_TAURI) return DEFAULT_THUMBNAIL_PNG
   const { headlessRenderThumbnail } = await import('#core/io/formats/raster')
   for (const id of pageIds) {
     const thumbnail = await headlessRenderThumbnail(graph, id, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT)
     if (thumbnail) return thumbnail
   }
-  return THUMBNAIL_1X1
+  return DEFAULT_THUMBNAIL_PNG
 }
 
 function thumbnailPageCandidates(graph: SceneGraph, preferredPageId: string | undefined): string[] {

@@ -1,4 +1,5 @@
 import type { Editor } from '@open-pencil/core/editor'
+import { hitTestLinearGradientHandle } from '@open-pencil/core/canvas'
 import { getAbsoluteRotation } from '@open-pencil/scene-graph/coordinate'
 
 import {
@@ -19,6 +20,17 @@ function getResizeCursorForSelection(cx: number, cy: number, editor: Editor): st
     if (handleHit?.handle) return buildResizeCursor(handleHit.rotation)
   }
   return null
+}
+
+function getGradientCursorForSelection(cx: number, cy: number, editor: Editor): string | null {
+  if (editor.state.selectedIds.size !== 1) return null
+
+  const id = [...editor.state.selectedIds][0]
+  const node = editor.graph.getNode(id)
+  if (!node) return null
+
+  const hit = hitTestLinearGradientHandle(cx, cy, node, editor.graph, editor.renderer?.zoom ?? 1)
+  return hit ? 'grab' : null
 }
 
 function getRotationCursorForSelection(cx: number, cy: number, editor: Editor): string | null {
@@ -45,9 +57,13 @@ function updateHoveredNode(
   cx: number,
   cy: number,
   editor: Editor,
-  fns: Pick<HitTestFns, 'hitTestInScope' | 'hitTestSectionTitle' | 'hitTestComponentLabel'>
+  fns: Pick<
+    HitTestFns,
+    'hitTestInScope' | 'hitTestSectionTitle' | 'hitTestComponentLabel' | 'hitTestFrameTitle'
+  >
 ) {
   const hit =
+    fns.hitTestFrameTitle(cx, cy) ??
     fns.hitTestSectionTitle(cx, cy) ??
     fns.hitTestComponentLabel(cx, cy) ??
     fns.hitTestInScope(cx, cy, false)
@@ -61,7 +77,10 @@ export function updateHoverCursor(
   cx: number,
   cy: number,
   editor: Editor,
-  fns: Pick<HitTestFns, 'hitTestInScope' | 'hitTestSectionTitle' | 'hitTestComponentLabel'>
+  fns: Pick<
+    HitTestFns,
+    'hitTestInScope' | 'hitTestSectionTitle' | 'hitTestComponentLabel' | 'hitTestFrameTitle'
+  >
 ): string | null {
   if (getNodeEditState(editor)) {
     editor.setHoveredNode(null)
@@ -69,7 +88,9 @@ export function updateHoverCursor(
   }
 
   const cursor =
-    getResizeCursorForSelection(cx, cy, editor) ?? getRotationCursorForSelection(cx, cy, editor)
+    getGradientCursorForSelection(cx, cy, editor) ??
+    getResizeCursorForSelection(cx, cy, editor) ??
+    getRotationCursorForSelection(cx, cy, editor)
   updateHoveredNode(cx, cy, editor, fns)
   return cursor
 }

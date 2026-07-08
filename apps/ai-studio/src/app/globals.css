@@ -59,9 +59,9 @@
     --app-type-label-size: 0.75rem;
     --app-type-caption-size: 0.6875rem;
     --radius: 0.625rem;
-    --border: oklch(0.922 0 0);
+    --border: #e1e1e1;
     --ring: oklch(0.708 0 0);
-    --background: oklch(1 0 0);
+    --background: #f6f6f6;
     --foreground: oklch(0.145 0 0);
     --card: oklch(1 0 0);
     --card-foreground: oklch(0.145 0 0);
@@ -69,31 +69,31 @@
     --popover-foreground: oklch(0.145 0 0);
     --primary: oklch(0.205 0 0);
     --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
+    --secondary: #f6f6f6;
     --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
+    --muted: #f6f6f6;
     --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
+    --accent: #f6f6f6;
     --accent-foreground: oklch(0.205 0 0);
     --destructive: oklch(0.577 0.245 27.325);
-    --input: oklch(0.922 0 0);
+    --input: #e1e1e1;
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.985 0 0);
+    --sidebar: #f6f6f6;
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: oklch(0.205 0 0);
     --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent: #f6f6f6;
     --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-border: #e1e1e1;
     --sidebar-ring: oklch(0.708 0 0);
 }
 
 .dark {
-    --background: #1f1f1f;
+    --background: #171717;
     --foreground: #ffffff;
     --border: rgba(255, 255, 255, 0.1);
     --ring: rgba(255, 255, 255, 0.32);
@@ -102,7 +102,7 @@
     --popover: #2c2c2c;
     --popover-foreground: #ffffff;
     --primary: #f5f5f5;
-    --primary-foreground: #1f1f1f;
+    --primary-foreground: #171717;
     --secondary: #383838;
     --secondary-foreground: #ffffff;
     --muted: #383838;
@@ -249,8 +249,8 @@
 
     .prompt-filter-tag.ant-tag-checkable.is-active,
     .prompt-filter-tag.ant-tag-checkable-checked {
-        background: #111111;
-        border-color: #111111;
+        background: #171717;
+        border-color: #171717;
         color: #ffffff;
         font-weight: 600;
     }

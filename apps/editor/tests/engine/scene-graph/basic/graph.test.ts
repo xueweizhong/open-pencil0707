@@ -7,6 +7,17 @@ import { expectDefined } from '#tests/helpers/assert'
 import { pageId, rect } from './helpers'
 
 describe('SceneGraph', () => {
+  test('creates nodes with localized default names', () => {
+    const graph = new SceneGraph()
+    const page = pageId(graph)
+
+    expect(graph.createNode('RECTANGLE', page).name).toBe('矩形')
+    expect(graph.createNode('ELLIPSE', page).name).toBe('椭圆')
+    expect(graph.createNode('TEXT', page).name).toBe('文本')
+    expect(graph.createNode('FRAME', page).name).toBe('画框')
+    expect(graph.createNode('VECTOR', page).name).toBe('矢量')
+  })
+
   test('create rectangle', () => {
     const graph = new SceneGraph()
     const id = rect(graph, 'Rect', 100, 100, 200, 150)

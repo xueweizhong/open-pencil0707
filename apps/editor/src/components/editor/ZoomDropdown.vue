@@ -13,6 +13,7 @@ import { useEditorCommands, useI18n, formatShortcut } from '@open-pencil/vue'
 import AppShortcutText from '@/components/ui/AppShortcutText.vue'
 import { menuItem, useMenuUI } from '@/components/ui/menu'
 import { useEditorStore } from '@/app/editor/active-store'
+import { saveRulersVisibleSetting } from '@/app/editor/session/ruler-storage'
 import { appMenuShortcut, appMenuShortcutLabel } from '@/app/shell/menu/shortcut'
 
 const store = useEditorStore()
@@ -51,6 +52,7 @@ function cancelInput() {
 
 function toggleRulers() {
   store.state.showRulers = !store.state.showRulers
+  saveRulersVisibleSetting(store.state.showRulers)
   store.requestRepaint()
 }
 

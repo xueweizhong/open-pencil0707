@@ -91,6 +91,11 @@ export interface GlyphOutlineMetrics {
   advance: number
 }
 
+export interface FontVerticalMetrics {
+  ascent: number
+  descent: number
+}
+
 export type FontGlyphCoverage = 'has' | 'missing' | 'unknown'
 
 export function fontGlyphCoverageSync(
@@ -128,6 +133,21 @@ export function getGlyphOutlineMetricsSync(
     x += advance
     return metrics
   })
+}
+
+export function getFontVerticalMetricsSync(
+  family: string,
+  style: string,
+  fontSize: number
+): FontVerticalMetrics | null {
+  const font = getParsedFont(family, style)
+  if (!font) return null
+
+  const scale = fontSize / font.unitsPerEm
+  return {
+    ascent: font.ascender * scale,
+    descent: Math.abs(font.descender * scale)
+  }
 }
 
 export async function probeGlyphOutlineCommands(

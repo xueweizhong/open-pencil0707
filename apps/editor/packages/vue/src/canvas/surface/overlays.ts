@@ -5,7 +5,7 @@ import type { Editor } from '@open-pencil/core/editor'
 import { useViewportKind } from '#vue/editor/viewport-kind/use'
 
 export type RulerVisibilityOptions = {
-  showRulers?: boolean
+  showRulers?: boolean | (() => boolean)
 }
 
 export function createRulerVisibility(options?: RulerVisibilityOptions) {
@@ -14,7 +14,9 @@ export function createRulerVisibility(options?: RulerVisibilityOptions) {
   const { isMobile } = useViewportKind()
 
   return function shouldShowRulers() {
-    if (options?.showRulers === false) return false
+    const showRulers = options?.showRulers
+    if (typeof showRulers === 'function') return showRulers() && !noRulersParam && !isMobile.value
+    if (showRulers === false) return false
     return !noRulersParam && !isMobile.value
   }
 }

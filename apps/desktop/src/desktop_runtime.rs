@@ -678,7 +678,10 @@ mod tests {
 
         let preview_path = ensure_design_project_preview(temp.path(), "cached.fig").unwrap();
         let preview_absolute_path = temp.path().join(&preview_path);
-        let first_modified = fs::metadata(&preview_absolute_path).unwrap().modified().unwrap();
+        let first_modified = fs::metadata(&preview_absolute_path)
+            .unwrap()
+            .modified()
+            .unwrap();
 
         std::thread::sleep(std::time::Duration::from_millis(1100));
 
@@ -687,7 +690,10 @@ mod tests {
             Some(preview_path.clone())
         );
         assert_eq!(
-            fs::metadata(&preview_absolute_path).unwrap().modified().unwrap(),
+            fs::metadata(&preview_absolute_path)
+                .unwrap()
+                .modified()
+                .unwrap(),
             first_modified
         );
     }
@@ -726,7 +732,10 @@ mod tests {
         fs::create_dir_all(stale_preview.parent().unwrap()).unwrap();
         fs::write(&stale_preview, b"stale").unwrap();
 
-        assert_eq!(ensure_design_project_preview(temp.path(), "empty.fig"), None);
+        assert_eq!(
+            ensure_design_project_preview(temp.path(), "empty.fig"),
+            None
+        );
         assert!(!stale_preview.exists());
     }
 

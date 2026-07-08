@@ -15,6 +15,7 @@ export interface ReplacementFieldDefinition {
   replacement: {
     enabled: boolean
     aliases: string[]
+    required?: boolean
     textFillMode?: ReplacementTextFillMode
     logoMatchMode?: 'auto-by-name' | 'manual'
     qrcodeKind?: 'url' | 'text'
@@ -26,6 +27,9 @@ export type ReplacementFieldBindingTarget = 'text.characters' | 'logo.asset' | '
 export interface ReplacementFieldBinding {
   fieldId: string
   target: ReplacementFieldBindingTarget
+  name?: string
+  aliases?: string[]
+  required?: boolean
 }
 
 export interface ReplacementFieldNodeBinding extends ReplacementFieldBinding {
@@ -44,8 +48,17 @@ export interface ReplacementFieldPreview {
   bounds: Rect
 }
 
+export interface ReplacementOutputBoard {
+  id: string
+  pageId: string
+  name: string
+  selected: boolean
+  bounds: Rect
+}
+
 export interface ReplacementFieldScanResult {
   fields: ReplacementFieldDefinition[]
   bindings: ReplacementFieldNodeBinding[]
   previews: ReplacementFieldPreview[]
+  boards: ReplacementOutputBoard[]
 }

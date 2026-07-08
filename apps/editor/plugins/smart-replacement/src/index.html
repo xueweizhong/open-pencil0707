@@ -15,15 +15,24 @@
         </div>
         <div class="actions">
           <button id="refreshButton" type="button">重新扫描</button>
-          <button id="addRowButton" type="button">添加行</button>
-          <button id="downloadButton" type="button">下载 Excel</button>
-          <button id="importButton" type="button">导入</button>
+          <button id="addTaskButton" type="button">新建任务</button>
+          <button id="pasteButton" type="button">智能粘贴</button>
+          <button id="downloadButton" type="button">下载 Excel 模板</button>
+          <button id="importButton" type="button">导入表格</button>
           <input id="importInput" type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
-          <button id="applyButton" class="primary" type="button">应用当前行</button>
+          <button id="previewTaskButton" type="button">预览当前任务</button>
+          <button id="applyButton" type="button">应用当前任务</button>
+          <button id="exportTaskButton" class="primary" type="button">导出当前任务</button>
+          <button id="exportAllButton" type="button">导出全部任务</button>
         </div>
       </header>
       <main class="layout">
         <aside class="panel">
+          <div class="panel-head">
+            <span>输出范围</span>
+            <span id="boardCount" class="pill">0</span>
+          </div>
+          <div id="boardList" class="board-list"></div>
           <div class="panel-head">
             <span>替换字段</span>
             <span id="fieldCount" class="pill">0</span>
@@ -37,16 +46,38 @@
           </div>
           <div class="preview-wrap">
             <div id="previewBoard" class="preview-board"></div>
+            <div id="renderPreviewList" class="render-preview-list"></div>
           </div>
           <div class="table-wrap">
-            <table id="rowsTable"></table>
+            <div class="table-head">
+              <span>生成任务</span>
+              <span id="taskSummary" class="muted">0 个任务</span>
+            </div>
+            <table id="tasksTable"></table>
           </div>
         </section>
         <aside class="panel">
           <div class="panel-head">
-            <span>资源</span>
+            <span>设置与预检</span>
           </div>
           <div class="form">
+            <label>
+              字段名称
+              <input id="fieldNameInput" type="text" />
+            </label>
+            <label>
+              字段别名
+              <input id="fieldAliasesInput" type="text" placeholder="多个别名用逗号分隔" />
+            </label>
+            <label class="check-row">
+              <input id="fieldRequiredInput" type="checkbox" />
+              <span>必填字段</span>
+            </label>
+            <button id="saveFieldButton" type="button">保存字段设置</button>
+            <div>
+              <div class="form-title">字段位置</div>
+              <div id="fieldOccurrenceList" class="occurrence-list"></div>
+            </div>
             <label>
               默认模板
               <select id="templateSelect"></select>
@@ -58,7 +89,16 @@
                 <option value="jpg">JPG</option>
               </select>
             </label>
+            <label class="check-row">
+              <input id="organizeByTaskInput" type="checkbox" />
+              <span>按任务建文件夹</span>
+            </label>
+            <label class="check-row">
+              <input id="showAnnotationsInput" type="checkbox" checked />
+              <span>显示字段标注</span>
+            </label>
             <div id="logoInfo" class="muted">Logo 库：0</div>
+            <div id="preflightInfo" class="preflight">等待扫描</div>
             <div id="message" class="message"></div>
           </div>
         </aside>

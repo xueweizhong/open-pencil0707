@@ -1,5 +1,6 @@
 import type { BuiltinTool } from '@open-pencil/core/editor'
-import type { NodeType, VectorNetwork } from '@open-pencil/scene-graph'
+import type { LinearGradientHandle } from '@open-pencil/core/canvas'
+import type { Fill, NodeType, VectorNetwork } from '@open-pencil/scene-graph'
 import type { Rect, Vector } from '@open-pencil/scene-graph/primitives'
 
 export type HandlePosition = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
@@ -29,6 +30,10 @@ export interface DragMove {
   duplicatedPreviousSelection?: Set<string>
   autoLayoutParentId?: string
   brokeFromAutoLayout?: boolean
+  autoLayoutPreview?: {
+    key: string
+    parentChildIds: Array<{ parentId: string; childIds: string[] }>
+  }
 }
 
 export interface DragPan {
@@ -120,6 +125,14 @@ export interface DragBendHandle {
   targetTangentField: 'tangentStart' | 'tangentEnd' | null
 }
 
+export interface DragLinearGradient {
+  type: 'linear-gradient'
+  nodeId: string
+  fillIndex: number
+  handle: LinearGradientHandle
+  originalFills: Fill[]
+}
+
 export type DragState =
   | DragDraw
   | DragMove
@@ -132,6 +145,7 @@ export type DragState =
   | DragEditNode
   | DragEditHandle
   | DragBendHandle
+  | DragLinearGradient
 
 export const TOOL_TO_NODE: Partial<Record<BuiltinTool, NodeType>> = {
   FRAME: 'FRAME',

@@ -1,4 +1,5 @@
 import type { Rect } from '@open-pencil/scene-graph/primitives'
+import { defaultNodeName } from '@open-pencil/scene-graph/node-defaults'
 
 import { parseColor } from '#core/color'
 import { createPathStroke } from '#core/icons/path-style'
@@ -41,7 +42,7 @@ function createVectorFromPath(
 ) {
   const vectorNetwork = parseSVGPath(path.d, path.fillRule)
   const vector = figma.graph.createNode('VECTOR', parentId, {
-    name: 'path',
+    name: '路径',
     width,
     height,
     vectorNetwork
@@ -107,7 +108,7 @@ export const importSvg = defineTool({
     const parentId = args.parent_id ?? figma.currentPage.id
 
     const frame = figma.graph.createNode('FRAME', parentId, {
-      name: args.name ?? 'SVG',
+      name: args.name ?? defaultNodeName('FRAME'),
       width,
       height,
       fills: []

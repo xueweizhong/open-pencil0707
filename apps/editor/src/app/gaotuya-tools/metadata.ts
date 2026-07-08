@@ -45,6 +45,7 @@ export interface GaotuyaQRCodeNodeData {
   sourceType: 'url' | 'text'
   errorCorrectionLevel: 'M'
   cornerRadius: number
+  transparentBackground: boolean
 }
 
 export function defaultLogoData(): GaotuyaLogoNodeData {
@@ -69,7 +70,8 @@ export function defaultQRCodeData(): GaotuyaQRCodeNodeData {
     value: 'https://gaotuya.com',
     sourceType: 'url',
     errorCorrectionLevel: 'M',
-    cornerRadius: 0
+    cornerRadius: 0,
+    transparentBackground: false
   }
 }
 
@@ -78,7 +80,16 @@ export function readLogoData(node: SceneNode | null | undefined): GaotuyaLogoNod
 }
 
 export function readQRCodeData(node: SceneNode | null | undefined): GaotuyaQRCodeNodeData | null {
-  return readGaotuyaData<GaotuyaQRCodeNodeData>(node, GAOTUYA_QRCODE_KEY, 'qrcode')
+  const data = readGaotuyaData<Partial<GaotuyaQRCodeNodeData> & { kind: 'qrcode'; version: 1 }>(
+    node,
+    GAOTUYA_QRCODE_KEY,
+    'qrcode'
+  )
+  if (!data) return null
+  return {
+    ...data,
+    transparentBackground: data.transparentBackground === true
+  } as GaotuyaQRCodeNodeData
 }
 
 export function writeLogoData(

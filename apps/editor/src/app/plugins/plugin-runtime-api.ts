@@ -6,12 +6,29 @@ export interface PluginRuntimeApiContext {
   getDocumentSummary?: () => unknown
   getCurrentDocument?: () => unknown
   scanReplacementFields?: () => unknown
+  updateReplacementField?: (settings: PluginReplacementFieldSettings) => unknown
   applyReplacementRow?: (values: Record<string, string>) => unknown
+  exportImagesBatch?: (request: PluginImageBatchExportRequest) => unknown
   listLogoLibrary?: () => unknown
   readLogoAsset?: (relativePath: string) => unknown
   listTemplates?: () => unknown
   readTemplateDocument?: (folderName: string) => unknown
   notify?: (kind: PluginNotificationKind, payload: Record<string, unknown>) => void
+}
+
+export interface PluginImageBatchExportRequest {
+  boardIds: string[]
+  format: 'png' | 'jpg'
+  scale: number
+  taskName?: string
+  replacementValues?: Record<string, string>
+}
+
+export interface PluginReplacementFieldSettings {
+  fieldId: string
+  name?: string
+  aliases?: string[]
+  required?: boolean
 }
 
 type PluginNotificationKind = 'success' | 'error' | 'warning' | 'info'
@@ -24,11 +41,13 @@ const methodCapabilities: Record<string, string | undefined> = {
   'document.getCurrent': 'document.read',
   'document.replacementFields': 'document.replacementFields',
   'document.scanReplacementFields': 'document.replacementFields',
+  'document.updateReplacementField': 'document.replacementFields',
   'document.applyReplacementRow': 'document.write',
   'logoLibrary.list': 'logoLibrary.read',
   'logoLibrary.read': 'assets.read',
   'templates.list': 'templates.read',
   'templates.readDocument': 'templates.read',
+  'export.imagesBatch': 'export.image',
   'notifications.show': 'notifications.show',
   'notifications.success': 'notifications.show',
   'notifications.error': 'notifications.show',
@@ -46,6 +65,12 @@ export function createPluginRuntimeApi(context: PluginRuntimeApiContext): Plugin
       callRequired(context.scanReplacementFields, '当前宿主不支持扫描替换字段。'),
     'document.scanReplacementFields': () =>
       callRequired(context.scanReplacementFields, '当前宿主不支持扫描替换字段。'),
+    'document.updateReplacementField': (payload) =>
+      callRequiredWithInput(
+        context.updateReplacementField,
+        readReplacementFieldSettings(payload),
+        '当前宿主不支持更新替换字段。'
+      ),
     'document.applyReplacementRow': (payload) =>
       callRequiredWithInput(
         context.applyReplacementRow,
@@ -65,6 +90,12 @@ export function createPluginRuntimeApi(context: PluginRuntimeApiContext): Plugin
         context.readTemplateDocument,
         readTemplateFolderName(payload),
         '当前宿主暂不支持读取本地模板文档。'
+      ),
+    'export.imagesBatch': (payload) =>
+      callRequiredWithInput(
+        context.exportImagesBatch,
+        readImageBatchExportRequest(payload),
+        '当前宿主暂不支持批量导出图片。'
       ),
     'notifications.show': (payload) => {
       context.notify?.('info', readNotificationPayload(payload, false))
@@ -126,6 +157,21 @@ function readApplyReplacementRowValues(payload: unknown): Record<string, string>
   )
 }
 
+function readReplacementFieldSettings(payload: unknown): PluginReplacementFieldSettings {
+  const input = readPayloadRecord(payload, '字段设置参数必须是对象。')
+  if (typeof input.fieldId !== 'string' || !input.fieldId.trim()) {
+    throw new Error('fieldId 不能为空。')
+  }
+  return {
+    fieldId: input.fieldId,
+    name: typeof input.name === 'string' && input.name.trim() ? input.name.trim() : undefined,
+    aliases: Array.isArray(input.aliases)
+      ? input.aliases.filter((alias): alias is string => typeof alias === 'string' && alias.trim().length > 0)
+      : undefined,
+    required: typeof input.required === 'boolean' ? input.required : undefined
+  }
+}
+
 function readLogoRelativePath(payload: unknown): string {
   const input = readPayloadRecord(payload, '读取 Logo 参数必须是对象。')
   if (typeof input.relativePath !== 'string' || !input.relativePath.trim()) {
@@ -140,6 +186,31 @@ function readTemplateFolderName(payload: unknown): string {
     throw new Error('folderName 不能为空。')
   }
   return input.folderName
+}
+
+function readImageBatchExportRequest(payload: unknown): PluginImageBatchExportRequest {
+  const input = readPayloadRecord(payload, '批量导出参数必须是对象。')
+  if (!Array.isArray(input.boardIds) || input.boardIds.some((id) => typeof id !== 'string' || !id.trim())) {
+    throw new Error('boardIds 必须是非空字符串数组。')
+  }
+  const format = input.format === 'jpg' ? 'jpg' : 'png'
+  const scale = typeof input.scale === 'number' && Number.isFinite(input.scale)
+    ? Math.max(0.1, Math.min(8, input.scale))
+    : 1
+  return {
+    boardIds: input.boardIds,
+    format,
+    scale,
+    taskName: typeof input.taskName === 'string' && input.taskName.trim() ? input.taskName : undefined,
+    replacementValues: isUnknownRecord(input.replacementValues)
+      ? Object.fromEntries(
+        Object.entries(input.replacementValues).map(([fieldId, value]) => [
+          fieldId,
+          typeof value === 'string' ? value : String(value ?? '')
+        ])
+      )
+      : undefined
+  }
 }
 
 function isUnknownRecord(payload: unknown): payload is UnknownRecord {

@@ -15,7 +15,7 @@ import {
   SECTION_TITLE_PADDING_X
 } from '#core/constants'
 
-import type { CachedComponent, CachedSection, LabelCache } from './cache'
+import type { CachedComponent, CachedFrame, CachedSection, LabelCache } from './cache'
 
 function measureGlyphWidth(font: Font, text: string): number {
   const glyphIds = font.getGlyphIDs(text)
@@ -238,29 +238,65 @@ export function hitTestComponentLabel(
   })
 }
 
+function isTopLevelFrame(node: SceneNode, graph: SceneGraph): boolean {
+  const parent = node.parentId ? graph.getNode(node.parentId) : null
+  return !parent || parent.type === 'CANVAS' || parent.type === 'SECTION'
+}
+
+function hitFrameTitle(
+  child: SceneNode,
+  ax: number,
+  ay: number,
+  canvasX: number,
+  canvasY: number,
+  zoom: number,
+  font: Font
+): SceneNode | null {
+  const labelW = measureGlyphWidth(font, child.name) / zoom
+  const labelH = LABEL_FONT_SIZE / zoom
+  const hit = rotatePoint(canvasX - ax, canvasY - ay, child.rotation)
+  const labelY = -LABEL_OFFSET_Y / zoom - labelH
+
+  return hitInRect(hit.x, hit.y, 0, labelY, labelW, labelH) ? child : null
+}
+
+function hitCachedFrameTitle(
+  child: SceneNode,
+  frame: CachedFrame,
+  context: LabelHitContext
+): SceneNode | null {
+  const { canvasX, canvasY, zoom, font } = context
+  return hitFrameTitle(child, frame.absX, frame.absY, canvasX, canvasY, zoom, font)
+}
+
 export function hitTestFrameTitle(
   graph: SceneGraph,
   canvasX: number,
   canvasY: number,
   zoom: number,
   selectedIds: Set<string>,
-  font: Font | null
+  font: Font | null,
+  labelCache?: LabelCache
 ): SceneNode | null {
-  if (!font || selectedIds.size !== 1) return null
+  if (!font) return null
+
+  const cachedHit = labelCache
+    ? hitCachedLabelWithContext(
+        graph,
+        labelCache.getAllFrames(),
+        labelHitContext(canvasX, canvasY, zoom, font),
+        hitCachedFrameTitle
+      )
+    : null
+  if (cachedHit) return cachedHit
+
+  if (selectedIds.size !== 1) return null
 
   const id = [...selectedIds][0]
   const node = graph.getNode(id)
   if (node?.type !== 'FRAME') return null
-
-  const parent = node.parentId ? graph.getNode(node.parentId) : null
-  const isTopLevel = !parent || parent.type === 'CANVAS' || parent.type === 'SECTION'
-  if (!isTopLevel) return null
+  if (!isTopLevelFrame(node, graph)) return null
 
   const abs = graph.getAbsolutePosition(id)
-  const labelW = measureGlyphWidth(font, node.name) / zoom
-  const labelH = LABEL_FONT_SIZE / zoom
-  const hit = rotatePoint(canvasX - abs.x, canvasY - abs.y, node.rotation)
-  const labelY = -LABEL_OFFSET_Y / zoom - labelH
-
-  return hitInRect(hit.x, hit.y, 0, labelY, labelW, labelH) ? node : null
+  return hitFrameTitle(node, abs.x, abs.y, canvasX, canvasY, zoom, font)
 }

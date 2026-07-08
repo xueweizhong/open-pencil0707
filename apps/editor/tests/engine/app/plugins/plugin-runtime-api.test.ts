@@ -63,6 +63,29 @@ describe('plugin runtime api', () => {
     ])
   })
 
+  test('updates replacement field settings through declared capability', async () => {
+    const api = createPluginRuntimeApi({
+      plugin: plugin(['document.replacementFields']),
+      updateReplacementField: (settings) => ({ settings })
+    })
+
+    await expect(
+      api.invoke('document.updateReplacementField', {
+        fieldId: 'replacement:text:title:stable',
+        name: '活动主题',
+        aliases: ['主题'],
+        required: true
+      })
+    ).resolves.toEqual({
+      settings: {
+        fieldId: 'replacement:text:title:stable',
+        name: '活动主题',
+        aliases: ['主题'],
+        required: true
+      }
+    })
+  })
+
   test('applies replacement rows with document write capability', async () => {
     const api = createPluginRuntimeApi({
       plugin: plugin(['document.write']),
@@ -72,6 +95,47 @@ describe('plugin runtime api', () => {
     await expect(api.invoke('document.applyReplacementRow', { values: { title: '新标题' } })).resolves.toEqual({
       values: { title: '新标题' }
     })
+  })
+
+  test('exports image batches through declared capability', async () => {
+    const api = createPluginRuntimeApi({
+      plugin: plugin(['export.image']),
+      exportImagesBatch: (request) => ({
+        exported: request.boardIds.length,
+        format: request.format,
+        replacementValues: request.replacementValues
+      })
+    })
+
+    await expect(
+      api.invoke('export.imagesBatch', {
+        boardIds: ['board-1', 'board-2'],
+        format: 'png',
+        scale: 1,
+        replacementValues: {
+          title: '新标题',
+          count: 12
+        }
+      })
+    ).resolves.toEqual({
+      exported: 2,
+      format: 'png',
+      replacementValues: {
+        title: '新标题',
+        count: '12'
+      }
+    })
+  })
+
+  test('rejects image export without export capability', async () => {
+    const api = createPluginRuntimeApi({
+      plugin: plugin([]),
+      exportImagesBatch: () => ({ ok: true })
+    })
+
+    await expect(api.invoke('export.imagesBatch', { boardIds: ['board-1'] })).rejects.toThrow(
+      '插件缺少能力：export.image'
+    )
   })
 
   test('lists and reads logo library through declared capabilities', async () => {

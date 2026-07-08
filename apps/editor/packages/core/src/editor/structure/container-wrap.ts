@@ -1,5 +1,6 @@
-import type { SceneNode } from '@open-pencil/scene-graph'
+import type { NodeType, SceneNode } from '@open-pencil/scene-graph'
 import { computeAbsoluteBounds } from '@open-pencil/scene-graph/geometry'
+import { defaultNodeName } from '@open-pencil/scene-graph/node-defaults'
 
 import type { EditorContext } from '#core/editor/types'
 
@@ -38,14 +39,14 @@ export function wrapSelectionInContainer(
   const firstIndex = Math.min(...nodeIds.map((id) => parent.childIds.indexOf(id)))
 
   const padding = containerType === 'COMPONENT_SET' ? 40 : 0
-  const containerNames: Record<string, string> = {
-    COMPONENT_SET: selectedNodes[0].name.split('/')[0]?.trim() || 'Component Set',
-    COMPONENT: 'Component',
-    GROUP: 'Group',
-    FRAME: 'Frame'
+  const containerNames: Partial<Record<NodeType, string>> = {
+    COMPONENT_SET: selectedNodes[0].name.split('/')[0]?.trim() || defaultNodeName('COMPONENT_SET'),
+    COMPONENT: defaultNodeName('COMPONENT'),
+    GROUP: defaultNodeName('GROUP'),
+    FRAME: defaultNodeName('FRAME')
   }
   const containerNode = ctx.graph.createNode(containerType, parentId, {
-    name: containerNames[containerType] ?? containerType,
+    name: containerNames[containerType] ?? defaultNodeName(containerType),
     x: minX - parentAbs.x - padding,
     y: minY - parentAbs.y - padding,
     width: maxX - minX + padding * 2,

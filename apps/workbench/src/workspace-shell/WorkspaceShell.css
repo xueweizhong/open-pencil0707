@@ -1,6 +1,6 @@
 :root {
   color: #1f2328;
-  background: #ffffff;
+  background: #f6f6f6;
 }
 
 html,
@@ -65,22 +65,22 @@ input {
   --gtw-card-gap-sm: calc(12px * var(--gtw-ui-scale));
   --gtw-card-gap-md: calc(18px * var(--gtw-ui-scale));
   --gtw-card-gap-lg: calc(24px * var(--gtw-ui-scale));
-  --gtw-bg: #ffffff;
-  --gtw-surface: #ffffff;
-  --gtw-surface-muted: #f7f7f8;
+  --gtw-bg: #f6f6f6;
+  --gtw-surface: #f6f6f6;
+  --gtw-surface-muted: #f6f6f6;
   --gtw-card: #ffffff;
-  --gtw-card-soft: #f7f7f8;
+  --gtw-card-soft: #f6f6f6;
   --gtw-card-glass: rgba(255, 255, 255, 0.82);
-  --gtw-scale-track: #eef0f3;
-  --gtw-gallery-logo-bg: #f2f3f5;
+  --gtw-scale-track: #f6f6f6;
+  --gtw-gallery-logo-bg: #f6f6f6;
   --gtw-text: #1f2328;
   --gtw-text-secondary: #6b7280;
   --gtw-text-tertiary: #9ca3af;
-  --gtw-border: #eceef1;
+  --gtw-border: #e1e1e1;
   --gtw-border-strong: rgba(31, 35, 40, 0.08);
-  --gtw-hover: #f7f7f8;
-  --gtw-hover-strong: #f3f4f6;
-  --gtw-hover-pressed: #eceef2;
+  --gtw-hover: #f6f6f6;
+  --gtw-hover-strong: #f6f6f6;
+  --gtw-hover-pressed: #e1e1e1;
   --gtw-icon: #737373;
   --gtw-icon-strong: #111827;
   --gtw-contrast-text: #ffffff;
@@ -96,7 +96,7 @@ input {
   --gtw-accent: #f29a2e;
   --gtw-accent-strong: #d97d14;
   --gtw-accent-soft: rgba(242, 154, 46, 0.16);
-  --gtw-dark-button: #22211f;
+  --gtw-dark-button: #171717;
   --gtw-dark-button-text: #fffaf2;
   --gtw-shadow-1: 0 0 0 1px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
   --gtw-shadow-2: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 12px 32px rgba(15, 23, 42, 0.06);
@@ -118,8 +118,8 @@ input {
 }
 
 .gtw-app-shell[data-gtw-theme="dark"] {
-  --gtw-bg: #1f1f1f;
-  --gtw-surface: #1f1f1f;
+  --gtw-bg: #171717;
+  --gtw-surface: #171717;
   --gtw-surface-muted: #383838;
   --gtw-card: #2c2c2c;
   --gtw-card-soft: #383838;
@@ -154,7 +154,7 @@ input {
   --gtw-shadow-1: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 10px 24px rgba(0, 0, 0, 0.24);
   --gtw-shadow-2: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 14px 36px rgba(0, 0, 0, 0.34);
 
-  background: #1f1f1f;
+  background: #171717;
 }
 
 .gtw-login-page {
@@ -291,7 +291,7 @@ input {
   height: 54px;
   border: 1px solid var(--gtw-border);
   border-radius: 16px;
-  background: var(--gtw-card);
+  background: var(--gtw-card-soft);
   color: var(--gtw-text);
   padding: 0 18px;
   outline: none;
@@ -890,7 +890,7 @@ input {
   gap: 12px;
   border: 1px solid var(--gtw-border);
   border-radius: 18px;
-  background: var(--gtw-card);
+  background: var(--gtw-card-soft);
 }
 
 .gtw-topbar {
@@ -912,7 +912,7 @@ input {
   padding: 0 var(--gtw-control-padding-x-sm);
   border: 1px solid var(--gtw-border);
   border-radius: 999px;
-  background: var(--gtw-card);
+  background: var(--gtw-card-soft);
   color: var(--gtw-text-secondary);
 }
 
@@ -1643,7 +1643,7 @@ input {
 
 .gtw-settings-status-menu button:hover,
 .gtw-settings-status-menu button.active {
-  background: #f3f4f6;
+  background: var(--gtw-hover);
 }
 
 .gtw-settings-theme-grid {
@@ -2821,6 +2821,13 @@ input {
 
 .gtw-home-masonry .gtw-gallery-card,
 .gtw-home-masonry .gtw-gallery-card:hover {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--gtw-border);
+  border-radius: 16px;
+  background: var(--gtw-card);
+  aspect-ratio: auto;
   box-shadow: none;
 }
 
@@ -2900,11 +2907,11 @@ input {
 
 .gtw-resource-download-filter {
   display: inline-flex;
-  height: 40px;
-  overflow: hidden;
-  border: 1px solid var(--gtw-border);
-  border-radius: 14px;
-  background: var(--gtw-card);
+  align-items: center;
+  gap: 30px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .gtw-resource-download-filter button {
@@ -2915,12 +2922,18 @@ input {
   font: inherit;
   font-size: var(--app-type-label-size);
   font-weight: var(--app-type-weight-bold);
-  padding: 0 11px;
+  padding: 0;
+  transition: color 160ms ease;
+}
+
+.gtw-resource-download-filter button:hover {
+  color: var(--gtw-text);
 }
 
 .gtw-resource-download-filter button.active {
-  background: var(--gtw-hover-strong);
+  background: transparent;
   color: var(--gtw-text);
+  font-weight: var(--app-type-weight-heavy);
 }
 
 .gtw-resource-manage-toolbar .gtw-primary-button,
@@ -3125,8 +3138,35 @@ input {
   padding: 34px 26px 58px;
 }
 
+.gtw-home-masonry .gtw-gallery-cover {
+  position: relative;
+  inset: auto;
+  flex: 1 1 auto;
+  min-height: 190px;
+  aspect-ratio: var(--gtw-gallery-ratio, 4 / 5.6);
+  background: color-mix(in srgb, var(--gtw-surface-muted) 82%, var(--gtw-card));
+}
+
+.gtw-home-masonry .gtw-gallery-cover img {
+  height: 100%;
+  object-position: center 38%;
+}
+
+.gtw-home-masonry .gtw-gallery-cover--logo {
+  min-height: 184px;
+}
+
+.gtw-home-masonry .gtw-gallery-cover--logo img {
+  object-position: center 36%;
+  padding: 28px 26px 42px;
+}
+
 .gtw-gallery-card:hover .gtw-gallery-cover {
   transform: scale(1.025);
+}
+
+.gtw-home-masonry .gtw-gallery-card:hover .gtw-gallery-cover {
+  transform: none;
 }
 
 .gtw-gallery-shade {
@@ -3154,6 +3194,10 @@ input {
       rgba(255, 255, 255, 0.96) 100%
     ),
     linear-gradient(0deg, rgba(255, 255, 255, 0.68), rgba(255, 255, 255, 0) 42%);
+}
+
+.gtw-home-masonry .gtw-gallery-shade {
+  display: none;
 }
 
 .gtw-gallery-actions {
@@ -3200,6 +3244,21 @@ input {
   color: var(--gtw-text);
 }
 
+.gtw-home-masonry .gtw-gallery-overlay {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  z-index: 2;
+  display: grid;
+  min-height: 92px;
+  gap: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--gtw-border) 72%, transparent);
+  background: var(--gtw-card);
+  color: var(--gtw-text);
+  padding: 18px 14px 16px;
+}
+
 .gtw-gallery-overlay span {
   color: rgba(255, 255, 255, 0.68);
   font-size: var(--app-type-caption-size);
@@ -3208,6 +3267,10 @@ input {
 
 .gtw-app-shell:not([data-gtw-theme="dark"]) .gtw-home-masonry .gtw-gallery-overlay span {
   color: color-mix(in srgb, var(--gtw-text) 64%, transparent);
+}
+
+.gtw-home-masonry .gtw-gallery-overlay span {
+  color: var(--gtw-text-tertiary);
 }
 
 .gtw-gallery-overlay strong {
@@ -3234,6 +3297,12 @@ input {
 
 .gtw-app-shell:not([data-gtw-theme="dark"]) .gtw-home-masonry .gtw-gallery-overlay p {
   color: color-mix(in srgb, var(--gtw-text) 76%, transparent);
+}
+
+.gtw-home-masonry .gtw-gallery-overlay p {
+  max-height: 3.2em;
+  color: var(--gtw-text-secondary);
+  opacity: 1;
 }
 
 .gtw-gallery-card:hover .gtw-gallery-overlay p {

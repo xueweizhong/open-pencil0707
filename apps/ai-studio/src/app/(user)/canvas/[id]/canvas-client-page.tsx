@@ -52,7 +52,7 @@ import { useCanvasAgentStore } from "../stores/use-canvas-agent-store";
 import { useCanvasStore } from "../stores/use-canvas-store";
 import { applyCanvasAgentOps, type CanvasAgentOp, type CanvasAgentSnapshot } from "../utils/canvas-agent-ops";
 import { copyCanvasImageNodeToSystemClipboard, readCanvasClipboardData } from "../utils/canvas-image-clipboard";
-import { shouldHandleCanvasPageShortcut } from "../utils/canvas-shortcut-scope";
+import { isCanvasShortcutBlockedElement, shouldHandleCanvasPageShortcut } from "../utils/canvas-shortcut-scope";
 import { buildCanvasResourceReferences, buildNodeMentionReferences } from "../utils/canvas-resource-references";
 import { createDefaultProjectTitle } from "../utils/project-title";
 import type { CanvasAgentMode } from "../components/canvas-agent-chat-ui";
@@ -72,6 +72,12 @@ import {
 } from "../types";
 import type { ReferenceImage } from "@/types/image";
 import type { ReferenceAudio } from "@/types/media";
+
+const NATIVE_EDITABLE_MENU_COMMANDS: ReadonlyMap<string, "copy" | "cut" | "selectAll"> = new Map([
+    ["copy", "copy"],
+    ["cut", "cut"],
+    ["selection.selectAll", "selectAll"],
+]);
 
 type CanvasClipboard = {
     nodes: CanvasNodeData[];
@@ -2871,10 +2877,19 @@ function InfiniteCanvasPage() {
     };
 
     useEffect(() => {
+        const runNativeEditableMenuCommand = (id: string) => {
+            const command = NATIVE_EDITABLE_MENU_COMMANDS.get(id);
+            const active = document.activeElement;
+            if (!command || !(active instanceof Element) || !isCanvasShortcutBlockedElement(active)) return false;
+            document.execCommand(command);
+            return true;
+        };
+
         const handleMenuMessage = (event: MessageEvent<{ type?: unknown; id?: unknown }>) => {
             if (event.source !== window.parent || event.data?.type !== "gtw-app-menu-event" || typeof event.data.id !== "string") return;
             if (!isHostAppActive()) return;
             const id = event.data.id;
+            if (runNativeEditableMenuCommand(id)) return;
             if (id === "copy") {
                 void (async () => {
                     try {

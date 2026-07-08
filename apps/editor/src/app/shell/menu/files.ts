@@ -86,6 +86,18 @@ export async function readDesktopHostDesignFile(path: string): Promise<File> {
   return new File([bytes], path.split('/').pop() ?? 'file.fig')
 }
 
+export function selectDesignFileReadTarget({
+  hasDesktopHostBridge,
+  isTauri
+}: {
+  hasDesktopHostBridge: boolean
+  isTauri: boolean
+}): 'desktop-host' | 'tauri' | null {
+  if (hasDesktopHostBridge) return 'desktop-host'
+  if (isTauri) return 'tauri'
+  return null
+}
+
 export async function chooseTauriOpenPath(): Promise<string | null> {
   const { open } = await import('@tauri-apps/plugin-dialog')
   const path = await open({
@@ -101,8 +113,13 @@ export async function chooseDesktopHostOpenPath(): Promise<string | null> {
 }
 
 export async function openFileFromPath(path: string) {
-  if (!isTauri() && !hasDesktopHostBridge()) return
-  const file = isTauri() ? await readTauriDesignFile(path) : await readDesktopHostDesignFile(path)
+  const target = selectDesignFileReadTarget({
+    hasDesktopHostBridge: hasDesktopHostBridge(),
+    isTauri: isTauri()
+  })
+  if (!target) return
+  const file =
+    target === 'desktop-host' ? await readDesktopHostDesignFile(path) : await readTauriDesignFile(path)
   await openFileInNewTab(file, undefined, path)
 }
 

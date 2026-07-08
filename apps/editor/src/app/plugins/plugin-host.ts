@@ -5,13 +5,20 @@ import { IS_BROWSER } from '@open-pencil/core/constants'
 import type { EditorStore } from '@/app/editor/session/create'
 import { listLocalLogoAssets, readLocalLogoAsset } from '@/app/gaotuya-tools/logo-library'
 import { scanReplacementFields } from '@/app/plugins/replacement-fields/scan'
-import { applyReplacementRow } from '@/app/plugins/replacement-fields/apply'
+import {
+  applyReplacementRow,
+  applyReplacementValuesToGraph,
+  restoreReplacementPreviewSnapshot
+} from '@/app/plugins/replacement-fields/apply'
+import { updateReplacementFieldSettings } from '@/app/plugins/replacement-fields/settings'
 
+import { renderNodesToImage, type RasterExportFormat } from '@open-pencil/core/io/formats/raster'
+import type { SceneNode } from '@open-pencil/scene-graph'
 import type { LocalPluginSummary } from './local-plugin-types'
 import { pluginEntryUrl } from './local-plugin-runtime'
 import { listLocalTemplates } from './template-runtime'
 import { createPluginHostMessageHandler } from './plugin-host-messages'
-import { createPluginRuntimeApi } from './plugin-runtime-api'
+import { createPluginRuntimeApi, type PluginImageBatchExportRequest } from './plugin-runtime-api'
 import {
   createPluginWindowRequestId,
   pluginWindowClosedMessageType,
@@ -19,6 +26,7 @@ import {
   pluginWindowOpenResponseMessageType,
   pluginWindowRelayMessageType
 } from './plugin-window'
+import { isPluginRequestMessage } from './plugin-rpc'
 import type { PluginRequestMessage, PluginResponseMessage } from './plugin-rpc'
 
 type WorkbenchPluginWindowMessage = {
@@ -109,8 +117,11 @@ function openLocalPluginThroughWorkbench(
       cleanup()
       reject(new Error('工作台打开插件窗口超时。'))
     }, 10_000)
-    const cleanup = () => {
+    const clearOpenTimeout = () => {
       window.clearTimeout(timeout)
+    }
+    const cleanup = () => {
+      clearOpenTimeout()
       window.removeEventListener('message', onMessage)
       entry.dispose()
     }
@@ -122,6 +133,7 @@ function openLocalPluginThroughWorkbench(
         plugin,
         entry,
         runtimeApi,
+        clearOpenTimeout,
         cleanup,
         resolve,
         reject
@@ -149,13 +161,14 @@ async function handleWorkbenchPluginMessage(
   plugin: LocalPluginSummary,
   entry: ReturnType<typeof pluginEntryUrl>,
   runtimeApi: ReturnType<typeof createPluginRuntimeApi>,
+  clearOpenTimeout: () => void,
   cleanup: () => void,
   resolve: () => void,
   reject: (reason?: unknown) => void
 ) {
   if (message.type === pluginWindowOpenResponseMessageType && message.id === requestId) {
     if (message.ok === true) {
-      cleanup()
+      clearOpenTimeout()
       resolve()
     } else {
       cleanup()
@@ -171,8 +184,9 @@ async function handleWorkbenchPluginMessage(
   const pluginOrigin = typeof message.pluginOrigin === 'string' ? message.pluginOrigin : ''
   const targetOrigin = pluginTargetOrigin(pluginOrigin, entry.allowedOrigins)
   if (!targetOrigin) return
+  if (!isPluginRequestMessage(message.data)) return
   const response = await handlePluginRequest(
-    message.data as PluginRequestMessage,
+    message.data,
     plugin,
     runtimeApi
   )
@@ -229,6 +243,7 @@ function createEditorPluginRuntimeApi(plugin: LocalPluginSummary, store: EditorS
       nodeCount: [...store.graph.getAllNodes()].length
     }),
     scanReplacementFields: () => scanReplacementFields(store.graph),
+    updateReplacementField: (settings) => updateReplacementFieldSettings(store, settings),
     applyReplacementRow: async (values) =>
       applyReplacementRow({
         store,
@@ -236,6 +251,7 @@ function createEditorPluginRuntimeApi(plugin: LocalPluginSummary, store: EditorS
         logoLibrary: await listLocalLogoAssets().catch(() => []),
         readLogoAsset: readLocalLogoAsset
       }),
+    exportImagesBatch: (request) => exportImagesBatch(store, request),
     listLogoLibrary: () => listLocalLogoAssets(),
     readLogoAsset: (relativePath) => readLocalLogoAsset(relativePath),
     listTemplates: () => listLocalTemplates(),
@@ -244,6 +260,82 @@ function createEditorPluginRuntimeApi(plugin: LocalPluginSummary, store: EditorS
       if (message) window.dispatchEvent(new CustomEvent('gaotuya-plugin-notification', { detail: message }))
     }
   })
+}
+
+async function exportImagesBatch(store: EditorStore, request: PluginImageBatchExportRequest) {
+  const renderer = store.renderer
+  if (!renderer) throw new Error('当前画布尚未准备好，无法导出图片。')
+  const originalImageHashes = new Set(store.graph.images.keys())
+  const previewImageHashes = new Set<string>()
+  const snapshot = request.replacementValues
+    ? await applyReplacementValuesToGraph({
+      graph: store.graph,
+      values: request.replacementValues,
+      logoLibrary: await listLocalLogoAssets().catch(() => []),
+      readLogoAsset: readLocalLogoAsset,
+      storeImage: (bytes) => {
+        const hash = store.storeImage(bytes)
+        previewImageHashes.add(hash)
+        return hash
+      }
+    })
+    : null
+  try {
+    const format = request.format.toUpperCase() as RasterExportFormat
+    const files = []
+    for (const boardId of request.boardIds) {
+      const board = store.graph.getNode(boardId)
+      if (!board || !board.visible) continue
+      const pageId = board.type === 'CANVAS' ? board.id : findPageIdForNode(store, board)
+      if (!pageId) continue
+      const nodeIds = board.type === 'CANVAS' ? board.childIds : [board.id]
+      if (nodeIds.length === 0) continue
+      const bytes = renderNodesToImage(renderer.ck, renderer, store.graph, pageId, nodeIds, {
+        scale: request.scale,
+        format
+      })
+      if (!bytes) continue
+      const extension = request.format === 'jpg' ? 'jpg' : 'png'
+      const mime = request.format === 'jpg' ? 'image/jpeg' : 'image/png'
+      files.push({
+        boardId: board.id,
+        boardName: board.name,
+        fileName: `${safeFileSegment(request.taskName || '任务')}-${safeFileSegment(board.name || '画板')}.${extension}`,
+        mime,
+        base64: bytesToBase64(bytes)
+      })
+    }
+    return { files }
+  } finally {
+    if (snapshot) restoreReplacementPreviewSnapshot(store.graph, snapshot)
+    for (const hash of previewImageHashes) {
+      if (!originalImageHashes.has(hash)) store.graph.images.delete(hash)
+    }
+  }
+}
+
+function findPageIdForNode(store: EditorStore, node: SceneNode): string | null {
+  let current: SceneNode | undefined = node
+  while (current) {
+    if (current.type === 'CANVAS') return current.id
+    current = current.parentId ? store.graph.getNode(current.parentId) : undefined
+  }
+  return null
+}
+
+function safeFileSegment(value: string): string {
+  const normalized = value
+    .replace(/[/\\]+/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return normalized || '导出'
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  if (typeof bytes.toBase64 === 'function') return bytes.toBase64()
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary)
 }
 
 function notificationMessage(payload: Record<string, unknown>): string {

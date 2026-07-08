@@ -6,6 +6,11 @@ import type { Rect, Vector } from '@open-pencil/scene-graph/primitives'
 import type { SkiaRenderer } from './renderer'
 import { makeSmoothRRectPath, nodeHasSmoothCorners } from './shapes'
 
+const MISSING_IMAGE_TILE_SIZE = 16
+const MISSING_IMAGE_CELL_SIZE = 8
+const MISSING_IMAGE_LIGHT = { r: 0.92, g: 0.92, b: 0.92, a: 1 }
+const MISSING_IMAGE_DARK = { r: 0.78, g: 0.78, b: 0.78, a: 1 }
+
 export function drawNodeFill(
   r: SkiaRenderer,
   canvas: Canvas,
@@ -246,6 +251,25 @@ export function linearGradientEndpoints(
   }
 }
 
+export function linearGradientTransformFromEndpoints(
+  width: number,
+  height: number,
+  start: Vector,
+  end: Vector
+): NonNullable<Fill['gradientTransform']> {
+  const safeWidth = width === 0 ? 1 : width
+  const safeHeight = height === 0 ? 1 : height
+
+  return {
+    m00: (start.x - end.x) / safeWidth,
+    m01: 0,
+    m02: end.x / safeWidth,
+    m10: (start.y - end.y) / safeHeight,
+    m11: 0,
+    m12: end.y / safeHeight
+  }
+}
+
 export function applyGradientFill(
   r: SkiaRenderer,
   fill: Fill,
@@ -377,11 +401,12 @@ export function applyImageFill(
   let img = r.imageCache.get(hash)
   if (!img) {
     const data = graph.images.get(hash)
-    if (!data) return false
+    if (!data) return applyMissingImageFill(r)
     const decoded = r.ck.MakeImageFromEncoded(data) ?? undefined
-    if (!decoded) return false
+    if (!decoded) return applyMissingImageFill(r)
     img = decoded.makeCopyWithDefaultMipmaps()
     decoded.delete()
+    if (!img) return applyMissingImageFill(r)
     r.imageCache.set(hash, img)
   }
 
@@ -411,6 +436,52 @@ export function applyImageFill(
     localMatrix
   )
   r.fillPaint.setShader(shader)
+  return true
+}
+
+function applyMissingImageFill(r: SkiaRenderer): boolean {
+  const tile = r.ck.LTRBRect(0, 0, MISSING_IMAGE_TILE_SIZE, MISSING_IMAGE_TILE_SIZE)
+  const recorder = new r.ck.PictureRecorder()
+  const canvas = recorder.beginRecording(tile)
+  const light = r.ck.Color4f(
+    MISSING_IMAGE_LIGHT.r,
+    MISSING_IMAGE_LIGHT.g,
+    MISSING_IMAGE_LIGHT.b,
+    MISSING_IMAGE_LIGHT.a
+  )
+  const dark = r.ck.Color4f(
+    MISSING_IMAGE_DARK.r,
+    MISSING_IMAGE_DARK.g,
+    MISSING_IMAGE_DARK.b,
+    MISSING_IMAGE_DARK.a
+  )
+
+  r.fillPaint.setShader(null)
+  r.fillPaint.setColor(light)
+  canvas.drawRect(tile, r.fillPaint)
+  r.fillPaint.setColor(dark)
+  canvas.drawRect(r.ck.LTRBRect(0, 0, MISSING_IMAGE_CELL_SIZE, MISSING_IMAGE_CELL_SIZE), r.fillPaint)
+  canvas.drawRect(
+    r.ck.LTRBRect(
+      MISSING_IMAGE_CELL_SIZE,
+      MISSING_IMAGE_CELL_SIZE,
+      MISSING_IMAGE_TILE_SIZE,
+      MISSING_IMAGE_TILE_SIZE
+    ),
+    r.fillPaint
+  )
+
+  const picture = recorder.finishRecordingAsPicture()
+  recorder.delete()
+  const shader = picture.makeShader(
+    r.ck.TileMode.Repeat,
+    r.ck.TileMode.Repeat,
+    r.ck.FilterMode.Nearest,
+    undefined,
+    tile
+  )
+  r.fillPaint.setShader(shader)
+  picture.delete()
   return true
 }
 

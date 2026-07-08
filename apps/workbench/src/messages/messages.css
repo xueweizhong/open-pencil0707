@@ -17,7 +17,7 @@
   align-items: start;
   gap: 12px;
   padding: 14px 14px 14px 15px;
-  border: 1px solid var(--gtw-border, #eceef1);
+  border: 1px solid var(--gtw-border, #e1e1e1);
   border-radius: 18px;
   background: color-mix(in srgb, var(--gtw-card, #ffffff) 94%, var(--gtw-bg, #ffffff));
   box-shadow:
@@ -102,8 +102,8 @@
 }
 
 .gtw-message-card__close:hover {
-  background: var(--gtw-hover, #f7f7f8);
-  border-color: var(--gtw-border, #eceef1);
+  background: var(--gtw-hover, #f6f6f6);
+  border-color: var(--gtw-border, #e1e1e1);
   color: var(--gtw-text, #1f2328);
 }
 

@@ -46,7 +46,52 @@ function buildGraph() {
     height: 50
   }).id
 
-  return { g, pageId, sectionId, nestedSectionId, compSetId, compId, standaloneCompId }
+  const topLevelFrameId = g.createNode('FRAME', pageId, {
+    name: 'Top Frame',
+    x: 0,
+    y: 300,
+    width: 240,
+    height: 160
+  }).id
+
+  const autoLayoutFrameId = g.createNode('FRAME', pageId, {
+    name: 'Auto Layout Frame',
+    x: 260,
+    y: 300,
+    width: 240,
+    height: 160,
+    layoutMode: 'HORIZONTAL'
+  }).id
+
+  const sectionFrameId = g.createNode('FRAME', sectionId, {
+    name: 'Section Frame',
+    x: 20,
+    y: 120,
+    width: 120,
+    height: 60
+  }).id
+
+  const nestedFrameId = g.createNode('FRAME', topLevelFrameId, {
+    name: 'Nested Frame',
+    x: 20,
+    y: 20,
+    width: 100,
+    height: 60
+  }).id
+
+  return {
+    g,
+    pageId,
+    sectionId,
+    nestedSectionId,
+    compSetId,
+    compId,
+    standaloneCompId,
+    topLevelFrameId,
+    autoLayoutFrameId,
+    sectionFrameId,
+    nestedFrameId
+  }
 }
 
 describe('LabelCache', () => {
@@ -148,6 +193,31 @@ describe('LabelCache', () => {
     expect(names).toEqual(['Button Set', 'Standalone'])
   })
 
+  it('collects top-level frames and auto layout frames', () => {
+    const { g, pageId } = buildGraph()
+    const cache = new LabelCache()
+
+    cache.update(g, pageId, 1)
+    const frames = cache.getFrames(g, { x: -1000, y: -1000, w: 3000, h: 3000 })
+
+    expect(frames.map((frame) => frame.node.name).sort()).toEqual([
+      'Auto Layout Frame',
+      'Section Frame',
+      'Top Frame'
+    ])
+  })
+
+  it('skips frames nested inside other frames', () => {
+    const { g, pageId } = buildGraph()
+    const cache = new LabelCache()
+
+    cache.update(g, pageId, 1)
+    const frames = cache.getFrames(g, { x: -1000, y: -1000, w: 3000, h: 3000 })
+
+    expect(frames.find((frame) => frame.node.name === 'Top Frame')).toBeDefined()
+    expect(frames.find((frame) => frame.node.name === 'Nested Frame')).toBeUndefined()
+  })
+
   it('skips components nested inside other components', () => {
     const { g, pageId } = buildGraph()
     const cache = new LabelCache()
@@ -181,6 +251,7 @@ describe('LabelCache', () => {
     cache.update(g, pageId, 0)
     expect(cache.getSections(g, { x: 0, y: 0, w: 1000, h: 1000 })).toEqual([])
     expect(cache.getComponents(g, { x: 0, y: 0, w: 1000, h: 1000 })).toEqual([])
+    expect(cache.getFrames(g, { x: 0, y: 0, w: 1000, h: 1000 })).toEqual([])
   })
 
   it('explicit invalidate() forces recollection', () => {

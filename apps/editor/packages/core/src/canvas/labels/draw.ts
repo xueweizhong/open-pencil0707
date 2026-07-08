@@ -4,6 +4,8 @@ import type { SceneNode, SceneGraph } from '@open-pencil/scene-graph'
 
 import type { SkiaRenderer } from '#core/canvas/renderer'
 import {
+  FRAME_LABEL_COLOR,
+  LABEL_OFFSET_Y,
   SECTION_TITLE_HEIGHT,
   SECTION_TITLE_PADDING_X,
   SECTION_TITLE_RADIUS,
@@ -167,5 +169,35 @@ export function drawComponentLabels(r: SkiaRenderer, canvas: Canvas, graph: Scen
     }
 
     canvas.drawText(displayText, labelX + iconS + COMPONENT_LABEL_ICON_GAP, labelY, r.auxFill, font)
+  }
+}
+
+export function drawFrameLabels(
+  r: SkiaRenderer,
+  canvas: Canvas,
+  graph: SceneGraph,
+  selectedIds: Set<string>
+): void {
+  if (!r.labelFont) return
+
+  const frames = r.labelCache.getFrames(graph, r.worldViewport)
+  if (frames.length === 0) return
+
+  const font = r.labelFont
+  r.auxFill.setColor(
+    r.ck.Color4f(FRAME_LABEL_COLOR.r, FRAME_LABEL_COLOR.g, FRAME_LABEL_COLOR.b, FRAME_LABEL_COLOR.a)
+  )
+
+  for (const { node, absX, absY } of frames) {
+    if (selectedIds.has(node.id)) continue
+
+    const displayText = ellipsizeLabelText(font, node.name, node.width * r.zoom)
+    if (!displayText) continue
+
+    canvas.save()
+    canvas.translate(absX * r.zoom + r.panX, absY * r.zoom + r.panY)
+    if (node.rotation !== 0) canvas.rotate(node.rotation, 0, 0)
+    canvas.drawText(displayText, 0, -LABEL_OFFSET_Y, r.auxFill, font)
+    canvas.restore()
   }
 }

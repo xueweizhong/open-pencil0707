@@ -1,8 +1,9 @@
 import { describe, expect, mock, test } from 'bun:test'
 
+import { SceneGraph } from '@open-pencil/scene-graph'
 import type { Fill, SceneNode } from '@open-pencil/scene-graph'
 
-import { makeImageFillLocalMatrix, patternTileLayout } from '#core/canvas/fills'
+import { applyImageFill, makeImageFillLocalMatrix, patternTileLayout } from '#core/canvas/fills'
 import type { SkiaRenderer } from '#core/canvas/renderer'
 
 function createRenderer() {
@@ -15,6 +16,37 @@ function createRenderer() {
         scaled: mock((x, y) => ['scaled', x, y]),
         translated: mock((x, y) => ['translated', x, y])
       }
+    }
+  } as SkiaRenderer
+}
+
+function createMissingImageRenderer() {
+  const tileCanvas = {
+    drawRect: mock(() => undefined)
+  }
+  const picture = {
+    makeShader: mock(() => 'missing-image-checker-shader'),
+    delete: mock(() => undefined)
+  }
+  const recorder = {
+    beginRecording: mock(() => tileCanvas),
+    finishRecordingAsPicture: mock(() => picture),
+    delete: mock(() => undefined)
+  }
+
+  return {
+    imageCache: new Map(),
+    fillPaint: {
+      setShader: mock(() => undefined),
+      setColor: mock(() => undefined)
+    },
+    ck: {
+      Color4f: mock((r, g, b, a) => ['color', r, g, b, a]),
+      FilterMode: { Nearest: 'nearest' },
+      LTRBRect: mock((left, top, right, bottom) => [left, top, right, bottom]),
+      MakeImageFromEncoded: mock(() => null),
+      PictureRecorder: mock(() => recorder),
+      TileMode: { Repeat: 'repeat' }
     }
   } as SkiaRenderer
 }
@@ -99,5 +131,19 @@ describe('canvas image fills', () => {
       ['invert', [0.5, 0.1, 0.25, -0.2, 0.25, 0.5, 0, 0, 1]],
       ['scaled', 0.025, 0.025]
     ])
+  })
+
+  test('renders a checkerboard shader when an image fill references missing image bytes', () => {
+    const renderer = createMissingImageRenderer()
+    const fill = {
+      type: 'IMAGE',
+      imageHash: 'missing-hash',
+      visible: true,
+      opacity: 1
+    } as Fill
+
+    expect(applyImageFill(renderer, fill, node, new SceneGraph())).toBe(true)
+    expect(renderer.ck.PictureRecorder).toHaveBeenCalled()
+    expect(renderer.fillPaint.setShader).toHaveBeenCalledWith('missing-image-checker-shader')
   })
 })

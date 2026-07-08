@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { createEditorStore } from '@/app/editor/session'
 import { defaultLogoData, defaultQRCodeData, GAOTUYA_LOGO_KEY, GAOTUYA_QRCODE_KEY, readLogoData, readQRCodeData, upsertGaotuyaPluginData } from '@/app/gaotuya-tools/metadata'
-import { applyReplacementRow } from '@/app/plugins/replacement-fields/apply'
+import { applyReplacementRow, applyReplacementValuesToGraph, restoreReplacementPreviewSnapshot } from '@/app/plugins/replacement-fields/apply'
 import { scanReplacementFields } from '@/app/plugins/replacement-fields/scan'
 
 describe('apply replacement row', () => {
@@ -23,6 +23,22 @@ describe('apply replacement row', () => {
     expect(store.graph.getNode(text.id)?.text).toBe('新学校')
     store.undo.undo()
     expect(store.graph.getNode(text.id)?.text).toBe('旧学校')
+  })
+
+  test('does not overwrite fields that are missing from a generation task', async () => {
+    const store = createEditorStore()
+    const text = store.graph.createNode('TEXT', store.state.currentPageId, {
+      name: '学校名称',
+      text: '旧学校'
+    })
+
+    await applyReplacementRow({
+      store,
+      values: {}
+    })
+
+    expect(store.graph.getNode(text.id)?.text).toBe('旧学校')
+    expect(store.undo.canUndo).toBe(false)
   })
 
   test('writes qrcode values and updates source type', async () => {
@@ -82,5 +98,25 @@ describe('apply replacement row', () => {
     const node = store.graph.getNode(logo.id)
     expect(node?.fills[0]?.type).toBe('IMAGE')
     expect(readLogoData(node)?.librarySource?.relativePath).toBe('schools/first.png')
+  })
+
+  test('can restore non-undo preview replacement changes', async () => {
+    const store = createEditorStore()
+    const text = store.graph.createNode('TEXT', store.state.currentPageId, {
+      name: '学校名称',
+      text: '旧学校'
+    })
+    const scan = scanReplacementFields(store.graph)
+    const field = scan.fields.find((item) => item.name === '学校名称')
+
+    const snapshot = await applyReplacementValuesToGraph({
+      graph: store.graph,
+      values: { [field?.id ?? '']: '预览学校' }
+    })
+
+    expect(store.graph.getNode(text.id)?.text).toBe('预览学校')
+    restoreReplacementPreviewSnapshot(store.graph, snapshot)
+    expect(store.graph.getNode(text.id)?.text).toBe('旧学校')
+    expect(store.undo.canUndo).toBe(false)
   })
 })

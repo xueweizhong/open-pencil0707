@@ -1,6 +1,8 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, mock, test } from 'bun:test'
 
-import { resolveBridgeLogoDestination } from '@/app/gaotuya-tools/render'
+import { drawLogoPlaceholderCheckerboard, resolveBridgeLogoDestination } from '@/app/gaotuya-tools/render'
+import type { SkiaRenderer } from '@open-pencil/core/canvas'
+import type { Canvas } from 'canvaskit-wasm'
 
 describe('gaotuya logo render placement', () => {
   test('places the bridge logo from the visible main logo bounds', () => {
@@ -28,5 +30,31 @@ describe('gaotuya logo render placement', () => {
     )
 
     expect(rect.x).toBe(76)
+  })
+
+  test('draws a checkerboard placeholder for empty logo nodes', () => {
+    const canvas = { drawRect: mock(() => undefined) } as Canvas
+    const renderer = {
+      ck: {
+        Color4f: mock((r: number, g: number, b: number, a: number) => [r, g, b, a]),
+        LTRBRect: mock((left: number, top: number, right: number, bottom: number) => [
+          left,
+          top,
+          right,
+          bottom
+        ])
+      },
+      fillPaint: {
+        setAlphaf: mock(() => undefined),
+        setBlendMode: mock(() => undefined),
+        setColor: mock(() => undefined),
+        setShader: mock(() => undefined)
+      }
+    } as SkiaRenderer
+
+    drawLogoPlaceholderCheckerboard(renderer, canvas, 24, 24)
+
+    expect(canvas.drawRect).toHaveBeenCalled()
+    expect(renderer.fillPaint.setShader).toHaveBeenCalledWith(null)
   })
 })

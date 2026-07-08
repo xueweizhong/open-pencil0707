@@ -21,14 +21,16 @@ const { active, instruction, level, indent } = defineProps<{
 
   <div
     v-else-if="active && instruction"
-    class="pointer-events-none absolute h-0.5 bg-accent"
+    class="pointer-events-none absolute z-10 h-px bg-accent"
     :class="{
-      'bottom-0': instruction.type === 'reorder-below',
-      'top-0': instruction.type === 'reorder-above'
+      '-bottom-px': instruction.type === 'reorder-below',
+      '-top-px': instruction.type === 'reorder-above'
     }"
     :style="{
       left: `${(level - 1) * indent}px`,
       width: `calc(100% - ${(level - 1) * indent}px)`
     }"
-  />
+  >
+    <span class="absolute top-1/2 left-0 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent" />
+  </div>
 </template>

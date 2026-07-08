@@ -197,6 +197,11 @@ export class SkiaRenderer {
     rotation: number,
     graph: SceneGraph
   ) => void
+  declare drawLinearGradientControls: (
+    canvas: Canvas,
+    node: SceneNode,
+    graph: SceneGraph
+  ) => void
   declare drawSelectionLabels: (
     canvas: Canvas,
     graph: SceneGraph,
@@ -245,6 +250,7 @@ export class SkiaRenderer {
   declare drawRulers: (canvas: Canvas, graph: SceneGraph, selectedIds: Set<string>) => void
   declare drawSectionTitles: (canvas: Canvas, graph: SceneGraph) => void
   declare drawComponentLabels: (canvas: Canvas, graph: SceneGraph) => void
+  declare drawFrameLabels: (canvas: Canvas, graph: SceneGraph, selectedIds: Set<string>) => void
   declare renderNode: (
     canvas: Canvas,
     graph: SceneGraph,
@@ -501,7 +507,8 @@ export class SkiaRenderer {
       canvasY,
       this.zoom,
       selectedIds,
-      this.labelFont
+      this.labelFont,
+      this.labelCache
     )
   }
 

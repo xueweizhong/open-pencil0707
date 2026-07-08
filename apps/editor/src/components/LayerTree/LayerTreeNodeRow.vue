@@ -26,7 +26,7 @@ const emit = defineEmits<{
 <template>
   <div
     data-test-id="layers-item"
-    class="group/row relative flex w-full cursor-pointer items-center gap-1 rounded border-none py-1 pr-1 text-left text-xs"
+    class="group/row relative flex min-h-7 w-full cursor-pointer items-center gap-1 rounded border-none py-1 pr-1 text-left text-xs"
     :class="[
       selected ? 'bg-accent text-white' : 'bg-transparent text-surface hover:bg-hover',
       chrome.draggingId === node.id ? 'opacity-30' : '',

@@ -54,6 +54,10 @@ export interface AppSettings {
   directories: Record<AppDirectoryKey, AppDirectorySetting>;
 }
 
+export const profileStatusOptions = ['今天也要加油鸭', '专注创作中', '灵感加载中', '正在做设计', '先喝口水再画'] as const;
+export const defaultProfileStatus = profileStatusOptions[0];
+export const defaultUiScalePercent = 85;
+
 export const appStorageRootDefinition = {
   key: 'workspaceRoot',
   label: '搞图鸭工作目录',
@@ -120,7 +124,7 @@ export function createDefaultAppSettings(themeMode: AppThemeMode = 'auto'): AppS
     version: 1,
     themeMode,
     closeWindowBehavior: 'hideToTray',
-    uiScalePercent: 100,
+    uiScalePercent: defaultUiScalePercent,
     editor: {
       autosaveEnabled: false,
       ai: {
@@ -136,7 +140,7 @@ export function createDefaultAppSettings(themeMode: AppThemeMode = 'auto'): AppS
     profile: {
       avatarDataUrl: '',
       fullName: '搞图鸭',
-      department: 'OpenPencil 工作台',
+      department: defaultProfileStatus,
     },
     logo: {
       bridgeLogoDataUrl: '',

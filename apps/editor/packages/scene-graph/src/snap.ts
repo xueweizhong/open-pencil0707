@@ -3,6 +3,7 @@ import { rotatedBBox } from './geometry'
 import type { Rect } from './primitives'
 
 const SNAP_THRESHOLD = 5
+const DISTRIBUTION_NEIGHBOR_WINDOW = 12
 
 export interface SnapGuide {
   axis: 'x' | 'y'
@@ -260,10 +261,16 @@ function collectDistributionCandidates(
 ): SnapCandidate[] {
   const candidates: SnapCandidate[] = []
   const sorted = targets.toSorted((a, b) => axisStart(a, axis) - axisStart(b, axis))
-  for (let i = 0; i < sorted.length; i++) {
-    for (let j = i + 1; j < sorted.length; j++) {
-      const first = sorted[i]
-      const second = sorted[j]
+  const movingStart = axisStart(moving, axis)
+  const insertion = lowerBoundAxisStart(sorted, axis, movingStart)
+  const start = Math.max(0, insertion - DISTRIBUTION_NEIGHBOR_WINDOW)
+  const end = Math.min(sorted.length, insertion + DISTRIBUTION_NEIGHBOR_WINDOW + 1)
+  const nearby = sorted.slice(start, end)
+
+  for (let i = 0; i < nearby.length; i++) {
+    for (let j = i + 1; j < nearby.length; j++) {
+      const first = nearby[i]
+      const second = nearby[j]
       const staticGap = axisStart(second, axis) - axisEnd(first, axis)
       if (staticGap < 0) continue
 
@@ -297,6 +304,17 @@ function collectDistributionCandidates(
     }
   }
   return candidates
+}
+
+function lowerBoundAxisStart(rects: Rect[], axis: 'x' | 'y', value: number): number {
+  let low = 0
+  let high = rects.length
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2)
+    if (axisStart(rects[mid], axis) < value) low = mid + 1
+    else high = mid
+  }
+  return low
 }
 
 function collectAxisCandidates(

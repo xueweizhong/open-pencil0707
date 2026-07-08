@@ -8,6 +8,10 @@ import type { Vector } from '@open-pencil/scene-graph/primitives'
 
 import type { RenderOverlays, SkiaRenderer } from '#core/canvas/renderer'
 import { HANDLE_HALF_SIZE, SELECTION_DASH_ALPHA } from '#core/constants'
+import { getLinearGradientWorldControl } from '#core/canvas/gradient-controls'
+
+const GRADIENT_CONTROL_RADIUS = 5
+const GRADIENT_CONTROL_LINE_WIDTH = 2
 
 function getNodeTransformChain(graph: SceneGraph, node: SceneNode): SceneNode[] {
   const chain: SceneNode[] = []
@@ -112,6 +116,7 @@ export function drawSelection(
     const rotation =
       overlays.rotationPreview?.nodeId === id ? overlays.rotationPreview.angle : node.rotation
     r.drawNodeSelection(canvas, node, rotation, graph)
+    r.drawLinearGradientControls(canvas, node, graph)
     r.drawSelectionLabels(canvas, graph, selectedIds, overlays)
 
     r.selectionPaint.setColor(r.selColor())
@@ -142,6 +147,45 @@ export function drawSelection(
   r.drawGroupBounds(canvas, nodes, graph)
 
   r.drawSelectionLabels(canvas, graph, selectedIds, overlays)
+}
+
+export function drawLinearGradientControls(
+  r: SkiaRenderer,
+  canvas: Canvas,
+  node: SceneNode,
+  graph: SceneGraph
+): void {
+  const control = getLinearGradientWorldControl(node, graph)
+  if (!control) return
+
+  canvas.save()
+  canvas.translate(r.panX, r.panY)
+  canvas.scale(r.zoom, r.zoom)
+
+  r.auxStroke.setStrokeWidth((GRADIENT_CONTROL_LINE_WIDTH + 2) / r.zoom)
+  r.auxStroke.setColor(r.ck.WHITE)
+  r.auxStroke.setPathEffect(null)
+  canvas.drawLine(control.start.x, control.start.y, control.end.x, control.end.y, r.auxStroke)
+
+  r.auxStroke.setStrokeWidth(GRADIENT_CONTROL_LINE_WIDTH / r.zoom)
+  r.auxStroke.setColor(r.selColor())
+  r.auxStroke.setPathEffect(null)
+  canvas.drawLine(control.start.x, control.start.y, control.end.x, control.end.y, r.auxStroke)
+
+  drawGradientControlPoint(r, canvas, control.start.x, control.start.y)
+  drawGradientControlPoint(r, canvas, control.end.x, control.end.y)
+
+  canvas.restore()
+}
+
+function drawGradientControlPoint(r: SkiaRenderer, canvas: Canvas, x: number, y: number): void {
+  const radius = GRADIENT_CONTROL_RADIUS / r.zoom
+  r.auxFill.setColor(r.ck.WHITE)
+  canvas.drawCircle(x, y, radius, r.auxFill)
+  r.auxStroke.setStrokeWidth(2 / r.zoom)
+  r.auxStroke.setColor(r.selColor())
+  r.auxStroke.setPathEffect(null)
+  canvas.drawCircle(x, y, radius, r.auxStroke)
 }
 
 function withNodeBounds(

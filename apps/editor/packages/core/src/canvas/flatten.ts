@@ -1,5 +1,6 @@
 import type { SceneGraph, SceneNode } from '@open-pencil/scene-graph'
 import { copyFills } from '@open-pencil/scene-graph/copy'
+import { defaultNodeName } from '@open-pencil/scene-graph/node-defaults'
 
 import { parseSVGPath } from '#core/io/formats/svg/parse-path'
 
@@ -46,7 +47,7 @@ function nodesToVectorProps(
   path.delete()
 
   return {
-    name: 'Flatten',
+    name: defaultNodeName('VECTOR'),
     x: bounds[0],
     y: bounds[1],
     width: bounds[2] - bounds[0],

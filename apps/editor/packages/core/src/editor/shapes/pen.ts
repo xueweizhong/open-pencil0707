@@ -4,6 +4,7 @@ import type {
   VectorRegion,
   VectorSegment
 } from '@open-pencil/scene-graph'
+import { defaultNodeName } from '@open-pencil/scene-graph/node-defaults'
 import type { Vector } from '@open-pencil/scene-graph/primitives'
 
 import { BLACK } from '#core/constants'
@@ -204,7 +205,7 @@ export function createPenActions(ctx: EditorContext, createShape: CreateShape) {
     const nodeId = createShape('VECTOR', bounds.x, bounds.y, bounds.width, bounds.height)
     ctx.graph.updateNode(nodeId, {
       vectorNetwork: normalizedNetwork,
-      name: 'Vector',
+      name: defaultNodeName('VECTOR'),
       fills,
       strokes
     })

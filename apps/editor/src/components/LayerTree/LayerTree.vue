@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useAttrs } from 'vue'
+import { useAttrs, ref } from 'vue'
 import {
   TreeItem,
   TreeVirtualizer,
@@ -32,6 +32,7 @@ defineOptions({ inheritAttrs: false })
 const INDENT = 16
 const attrs = useAttrs()
 const store = useEditorStore()
+const scrollEl = ref<HTMLElement | null>(null)
 const rename = useInlineRename((id, name) => store.renameNode(id, name))
 const renameControls = {
   commit: rename.commit,
@@ -91,6 +92,26 @@ function chrome(scope: Omit<LayerTreeSlotScope, 'actions'>) {
     indent: INDENT
   }
 }
+
+function reorderIndicatorStyle(scope: LayerTreeSlotScope) {
+  if (!scope.instructionTargetId || !scope.instruction) return null
+  if (scope.instruction.type !== 'reorder-above' && scope.instruction.type !== 'reorder-below') {
+    return null
+  }
+  const scroller = scrollEl.value
+  const row = scroller?.querySelector<HTMLElement>(
+    `[data-node-id="${CSS.escape(scope.instructionTargetId)}"]`
+  )
+  if (!scroller || !row) return null
+
+  const top =
+    row.offsetTop + (scope.instruction.type === 'reorder-below' ? row.offsetHeight : 0)
+  return {
+    top: `${top}px`,
+    left: '8px',
+    right: '8px'
+  }
+}
 </script>
 
 <template>
@@ -98,8 +119,12 @@ function chrome(scope: Omit<LayerTreeSlotScope, 'actions'>) {
     <ContextMenuRoot :modal="false">
       <div v-bind="attrs" class="relative min-h-0 flex-1 overflow-hidden">
         <ContextMenuTrigger as-child @contextmenu="onLayerRightClick">
-          <div data-test-id="layers-scroll" class="scrollbar-thin h-full overflow-y-auto px-1">
-            <TreeVirtualizer v-slot="{ item }" :estimate-size="24" :text-content="layerTextContent">
+          <div
+            ref="scrollEl"
+            data-test-id="layers-scroll"
+            class="scrollbar-thin relative h-full overflow-y-auto px-1"
+          >
+            <TreeVirtualizer v-slot="{ item }" :estimate-size="28" :text-content="layerTextContent">
               <TreeItem
                 v-slot="{ isExpanded }"
                 v-bind="item.bind"
@@ -145,6 +170,15 @@ function chrome(scope: Omit<LayerTreeSlotScope, 'actions'>) {
                 </LayerTreeItem>
               </TreeItem>
             </TreeVirtualizer>
+            <div
+              v-if="reorderIndicatorStyle(scope)"
+              class="pointer-events-none absolute z-30 h-px bg-accent shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-accent)_18%,transparent)]"
+              :style="reorderIndicatorStyle(scope) ?? undefined"
+            >
+              <span
+                class="absolute top-1/2 left-0 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent"
+              />
+            </div>
           </div>
         </ContextMenuTrigger>
       </div>

@@ -201,8 +201,12 @@ export function render(
       )
     }
     p.endPhase('render:scene')
-    drawBackgroundGrid(r, canvas)
 
+    canvas.restore()
+
+    canvas.save()
+    canvas.scale(r.dpr, r.dpr)
+    drawBackgroundGrid(r, canvas)
     canvas.restore()
   }
 
@@ -216,6 +220,9 @@ export function render(
     p.beginPhase('render:componentLabels')
     r.drawComponentLabels(canvas, graph)
     p.endPhase('render:componentLabels')
+    p.beginPhase('render:frameLabels')
+    r.drawFrameLabels(canvas, graph, selectedIds)
+    p.endPhase('render:frameLabels')
     canvas.restore()
 
     canvas.save()

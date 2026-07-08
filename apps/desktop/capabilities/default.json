@@ -11,7 +11,11 @@
       "http://127.0.0.1:1420",
       "http://127.0.0.1:1420/*",
       "http://localhost:1420",
-      "http://localhost:1420/*"
+      "http://localhost:1420/*",
+      "http://127.0.0.1:17372",
+      "http://127.0.0.1:17372/*",
+      "http://localhost:17372",
+      "http://localhost:17372/*"
     ]
   },
   "windows": ["main", "plugin-*"],

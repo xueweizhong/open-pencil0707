@@ -1,5 +1,6 @@
 import type { LayoutMode, SceneNode } from '@open-pencil/scene-graph'
 import { computeAbsoluteBounds } from '@open-pencil/scene-graph/geometry'
+import { defaultNodeName } from '@open-pencil/scene-graph/node-defaults'
 
 import type { EditorContext } from '#core/editor/types'
 import { computeLayout } from '#core/layout'
@@ -28,7 +29,7 @@ export function wrapInAutoLayout(
     selectedNodes.length <= 1 || bounds.height > bounds.width ? 'VERTICAL' : 'HORIZONTAL'
 
   const frame = ctx.graph.createNode('FRAME', parentId, {
-    name: 'Frame',
+    name: defaultNodeName('FRAME'),
     x: bounds.x - parentAbs.x,
     y: bounds.y - parentAbs.y,
     width: bounds.width,

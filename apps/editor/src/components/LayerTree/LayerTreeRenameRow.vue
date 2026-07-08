@@ -23,7 +23,7 @@ watch(renameInput, (input) => {
 </script>
 
 <template>
-  <div class="flex w-full items-center gap-1 py-1" :style="{ paddingLeft: padLeft }">
+  <div class="flex min-h-7 w-full items-center gap-1 py-1" :style="{ paddingLeft: padLeft }">
     <LayerTreeDisclosure
       :expanded="expanded"
       :visible="hasChildren"

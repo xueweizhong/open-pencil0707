@@ -1,3 +1,4 @@
+use crate::child_process_paths::normalize_child_process_path;
 use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -41,7 +42,7 @@ pub fn read_canvas_agent_config() -> Result<Option<CanvasAgentConfig>, String> {
 }
 
 pub fn start_canvas_agent(app: &AppHandle) -> Result<CanvasAgentProcess, String> {
-    let ai_studio_url = "http://127.0.0.1:1400/ai-studio/canvas";
+    let ai_studio_url = "http://127.0.0.1:17372/canvas";
     let runtime_id = format!("{}-{}", app.package_info().version, std::process::id());
     let entry_path = find_canvas_agent_entry(app)?;
 
@@ -81,7 +82,8 @@ fn spawn_canvas_agent(
     let cwd = entry_path
         .parent()
         .ok_or_else(|| "Canvas Agent 入口路径无父目录。".to_string())?;
-    Command::new("node")
+    let node_path = find_node_executable(entry_path)?;
+    Command::new(node_path)
         .arg(entry_path)
         .current_dir(cwd)
         .env("CANVAS_URL", ai_studio_url)
@@ -129,22 +131,18 @@ fn read_config() -> Result<Option<CanvasAgentConfig>, String> {
 }
 
 fn canvas_agent_config_path() -> Result<PathBuf, String> {
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .ok_or_else(|| "无法读取用户 HOME 目录。".to_string())?;
-    Ok(home.join(".infinite-canvas").join("canvas-agent.json"))
+    let home = dirs::home_dir().ok_or_else(|| "无法读取用户主目录。".to_string())?;
+    Ok(canvas_agent_config_path_for_home(&home))
+}
+
+fn canvas_agent_config_path_for_home(home: &Path) -> PathBuf {
+    home.join(".infinite-canvas").join("canvas-agent.json")
 }
 
 fn find_canvas_agent_entry(app: &AppHandle) -> Result<PathBuf, String> {
     let current_dir = std::env::current_dir().map_err(|e| format!("读取当前目录失败：{e}"))?;
-    let mut candidates = vec![
-        current_dir.join("../../infinite-canvas/canvas-agent/dist/index.js"),
-        current_dir.join("infinite-canvas/canvas-agent/dist/index.js"),
-    ];
-    if let Ok(resource_dir) = app.path().resource_dir() {
-        candidates.push(resource_dir.join("infinite-canvas/canvas-agent/dist/index.js"));
-        candidates.push(resource_dir.join("dist-ai-studio/canvas-agent/dist/index.js"));
-    }
+    let resource_dir = app.path().resource_dir().ok();
+    let candidates = canvas_agent_entry_candidates(&current_dir, resource_dir.as_deref());
     candidates
         .into_iter()
         .map(normalize_path)
@@ -152,8 +150,64 @@ fn find_canvas_agent_entry(app: &AppHandle) -> Result<PathBuf, String> {
         .ok_or_else(|| "未找到桌面版 Canvas Agent 运行文件。".to_string())
 }
 
+fn canvas_agent_entry_candidates(current_dir: &Path, resource_dir: Option<&Path>) -> Vec<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Some(resource_dir) = resource_dir {
+        candidates.push(resource_dir.join("canvas-agent/dist/index.js"));
+        candidates.push(resource_dir.join("infinite-canvas/canvas-agent/dist/index.js"));
+        candidates.push(resource_dir.join("dist-ai-studio/canvas-agent/dist/index.js"));
+    }
+    candidates.push(current_dir.join("../../infinite-canvas/canvas-agent/dist/index.js"));
+    candidates.push(current_dir.join("infinite-canvas/canvas-agent/dist/index.js"));
+    candidates
+}
+
+fn find_node_executable(entry_path: &Path) -> Result<PathBuf, String> {
+    let mut candidates = node_executable_candidates(entry_path);
+    if let Some(path) = std::env::var_os("PATH") {
+        candidates.extend(std::env::split_paths(&path).map(|dir| dir.join("node")));
+    }
+    candidates.extend([
+        PathBuf::from("/usr/local/bin/node"),
+        PathBuf::from("/opt/homebrew/bin/node"),
+        PathBuf::from("/usr/bin/node"),
+    ]);
+    #[cfg(target_os = "windows")]
+    {
+        candidates.extend([
+            PathBuf::from(r"C:\Program Files\nodejs\node.exe"),
+            PathBuf::from(r"C:\Program Files (x86)\nodejs\node.exe"),
+        ]);
+    }
+
+    candidates
+        .into_iter()
+        .map(normalize_path)
+        .find(|path| path.is_file())
+        .ok_or_else(|| "未找到 Node.js 运行时，无法启动 Canvas Agent。".to_string())
+}
+
+fn node_executable_candidates(entry_path: &Path) -> Vec<PathBuf> {
+    let resource_dir = entry_path
+        .ancestors()
+        .find(|path| path.join("bin").is_dir())
+        .map(Path::to_path_buf)
+        .or_else(|| {
+            entry_path
+                .ancestors()
+                .find(|path| path.ends_with("Resources"))
+                .map(Path::to_path_buf)
+        });
+    let mut candidates = Vec::new();
+    if let Some(resource_dir) = resource_dir {
+        candidates.push(resource_dir.join("bin/node"));
+        candidates.push(resource_dir.join("bin/node.exe"));
+    }
+    candidates
+}
+
 fn normalize_path(path: PathBuf) -> PathBuf {
-    path.canonicalize().unwrap_or(path)
+    normalize_child_process_path(path)
 }
 
 fn can_reuse(
@@ -226,5 +280,50 @@ fn process_exited(pid: u32) -> bool {
         output
             .map(|output| !String::from_utf8_lossy(&output.stdout).contains(&pid.to_string()))
             .unwrap_or(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn packaged_canvas_agent_entry_is_preferred_over_development_paths() {
+        let current_dir = PathBuf::from("/repo/apps/desktop");
+        let resource_dir = PathBuf::from("/Applications/搞图鸭.app/Contents/Resources");
+
+        let candidates = canvas_agent_entry_candidates(&current_dir, Some(&resource_dir));
+
+        assert_eq!(
+            candidates.first(),
+            Some(&resource_dir.join("canvas-agent/dist/index.js"))
+        );
+    }
+
+    #[test]
+    fn bundled_node_next_to_resources_is_preferred_for_canvas_agent() {
+        let entry_path =
+            PathBuf::from("/Applications/搞图鸭.app/Contents/Resources/canvas-agent/dist/index.js");
+
+        let candidates = node_executable_candidates(&entry_path);
+
+        assert_eq!(
+            candidates.first(),
+            Some(&PathBuf::from(
+                "/Applications/搞图鸭.app/Contents/Resources/bin/node"
+            ))
+        );
+    }
+
+    #[test]
+    fn canvas_agent_config_is_stored_under_user_home() {
+        let path = canvas_agent_config_path_for_home(Path::new(r"C:\Users\designer"));
+
+        assert_eq!(
+            path,
+            PathBuf::from(r"C:\Users\designer")
+                .join(".infinite-canvas")
+                .join("canvas-agent.json")
+        );
     }
 }

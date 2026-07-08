@@ -136,6 +136,34 @@ describe('computeSnap', () => {
       { axis: 'y', from: 280, to: 360, crossFrom: 50, crossTo: 50, label: 80 }
     ])
   })
+
+  test('keeps dense sibling snap computation within an interaction frame budget', () => {
+    const targets: SceneNode[] = [node({ id: 'moving', x: 123, y: 77, width: 44, height: 44 })]
+    const cols = 40
+    for (let i = 0; i < 1_000; i++) {
+      targets.push(
+        node({
+          id: `target-${i}`,
+          x: (i % cols) * 56,
+          y: Math.floor(i / cols) * 56,
+          width: 44,
+          height: 44
+        })
+      )
+    }
+
+    const startedAt = performance.now()
+    for (let i = 0; i < 20; i++) {
+      computeSnap(
+        new Set(['moving']),
+        { x: 123 + i * 0.7, y: 77 + i * 0.4, width: 44, height: 44 },
+        targets
+      )
+    }
+    const duration = performance.now() - startedAt
+
+    expect(duration).toBeLessThan(100)
+  })
 })
 
 describe('computeSmartSpacingOverlay', () => {

@@ -13,6 +13,25 @@ type DocumentWriterOptions = {
   setLastWriteTime: (time: number) => void
 }
 
+type DocumentWriteTargetInput = {
+  hasFilePath: boolean
+  hasFileHandle: boolean
+  hasDesktopHostBridge: boolean
+  isTauri: boolean
+}
+
+export function selectDocumentWriteTarget({
+  hasFilePath,
+  hasFileHandle,
+  hasDesktopHostBridge,
+  isTauri
+}: DocumentWriteTargetInput): 'desktop-host' | 'tauri' | 'file-handle' | null {
+  if (hasFilePath && hasDesktopHostBridge) return 'desktop-host'
+  if (hasFilePath && isTauri) return 'tauri'
+  if (hasFileHandle) return 'file-handle'
+  return null
+}
+
 function assertFigFileBytes(data: Uint8Array): Uint8Array {
   if (!(data instanceof Uint8Array)) {
     throw new TypeError('设计文件保存失败：导出结果不是二进制数据。')
@@ -35,13 +54,13 @@ export function createDocumentWriter({
     setLastWriteTime(Date.now())
     const filePath = getFilePath()
     const fileHandle = getFileHandle()
-    if (filePath && isTauri()) {
-      const { writeFile: tauriWrite } = await import('@tauri-apps/plugin-fs')
-      await tauriWrite(filePath, figData)
-      setSavedVersion(savedVersion)
-      return
-    }
-    if (filePath && hasDesktopHostBridge()) {
+    const target = selectDocumentWriteTarget({
+      hasFilePath: !!filePath,
+      hasFileHandle: !!fileHandle,
+      hasDesktopHostBridge: hasDesktopHostBridge(),
+      isTauri: isTauri()
+    })
+    if (target === 'desktop-host' && filePath) {
       const bytes = new Uint8Array(figData)
       await requestDesktopHost('writeAbsoluteFile', { path: filePath, bytes: bytes.buffer }, [
         bytes.buffer
@@ -49,7 +68,13 @@ export function createDocumentWriter({
       setSavedVersion(savedVersion)
       return
     }
-    if (fileHandle) {
+    if (target === 'tauri' && filePath) {
+      const { writeFile: tauriWrite } = await import('@tauri-apps/plugin-fs')
+      await tauriWrite(filePath, figData)
+      setSavedVersion(savedVersion)
+      return
+    }
+    if (target === 'file-handle' && fileHandle) {
       const writable = await fileHandle.createWritable()
       await writable.write(new Uint8Array(figData))
       await writable.close()

@@ -14,6 +14,14 @@ beforeAll(async () => {
 })
 
 describe('fig export thumbnails', () => {
+  test('writes a meaningful default thumbnail for an empty design', async () => {
+    const graph = new SceneGraph()
+    const figData = await exportFigFile(graph)
+    const thumbnail = expectDefined(unzipSync(figData)['thumbnail.png'], 'thumbnail.png')
+
+    expect(pngDimensions(thumbnail)).toEqual({ width: 400, height: 225 })
+  })
+
   test('writes a meaningful thumbnail when renderer is available', async () => {
     const graph = new SceneGraph()
     const page = graph.getPages()[0]

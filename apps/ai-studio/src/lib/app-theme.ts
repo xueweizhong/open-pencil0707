@@ -6,10 +6,10 @@ const neutral = {
         primary: "#171717",
         primaryHover: "#000000",
         primaryText: "#ffffff",
-        menuBg: "#f5f5f5",
+        menuBg: "#f6f6f6",
         menuText: "#171717",
-        selectActiveBg: "#f5f5f5",
-        selectSelectedBg: "#f0f0f0",
+        selectActiveBg: "#f6f6f6",
+        selectSelectedBg: "#f6f6f6",
         selectText: "#171717",
         tableSelectedBg: "rgba(17, 17, 17, 0.05)",
         tableSelectedHoverBg: "rgba(17, 17, 17, 0.08)",
@@ -43,7 +43,7 @@ export function getAntThemeConfig(dark: boolean): ThemeConfig {
             colorTextLightSolid: color.primaryText,
             ...(dark
                 ? {
-                      colorBgBase: "#1f1f1f",
+                      colorBgBase: "#171717",
                       colorBgContainer: "#2c2c2c",
                       colorBgElevated: "#2c2c2c",
                       colorBorder: "#444444",
@@ -51,11 +51,20 @@ export function getAntThemeConfig(dark: boolean): ThemeConfig {
                       colorTextSecondary: "rgba(255,255,255,.72)",
                       colorFillTertiary: "#383838",
                   }
-                : {}),
+                : {
+                      colorBgBase: "#f6f6f6",
+                      colorBgLayout: "#f6f6f6",
+                      colorBorder: "#e1e1e1",
+                      colorFillTertiary: "#f6f6f6",
+                  }),
         },
         components: {
             Button: {
                 primaryShadow: "none",
+            },
+            Input: {
+                activeBg: dark ? undefined : "#f6f6f6",
+                hoverBg: dark ? undefined : "#f6f6f6",
             },
             Menu: {
                 itemActiveBg: color.menuBg,

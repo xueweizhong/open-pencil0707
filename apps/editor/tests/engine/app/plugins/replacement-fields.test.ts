@@ -104,4 +104,77 @@ describe('replacement fields', () => {
       target: 'text.characters'
     })
   })
+
+  test('reads replacement field settings from binding metadata', () => {
+    const graph = new SceneGraph()
+    const page = graph.getPages()[0]
+    graph.createNode('TEXT', page.id, {
+      name: '原始图层名',
+      text: 'A',
+      pluginData: upsertReplacementBinding([], {
+        fieldId: 'replacement:text:title:stable',
+        target: 'text.characters',
+        name: '活动主题',
+        aliases: ['主题', '讲座标题'],
+        required: true
+      })
+    })
+
+    const scan = scanReplacementFields(graph)
+
+    expect(scan.fields[0]).toMatchObject({
+      id: 'replacement:text:title:stable',
+      name: '活动主题',
+      replacement: {
+        aliases: ['主题', '讲座标题'],
+        required: true
+      }
+    })
+  })
+
+  test('returns visible top-level frames as output boards', () => {
+    const graph = new SceneGraph()
+    const page = graph.getPages()[0]
+    const poster = graph.createNode('FRAME', page.id, {
+      name: '横版海报',
+      x: 40,
+      y: 60,
+      width: 1280,
+      height: 720
+    })
+    const cover = graph.createNode('SECTION', page.id, {
+      name: '活动封面',
+      x: 1400,
+      y: 60,
+      width: 900,
+      height: 900
+    })
+    graph.createNode('FRAME', page.id, {
+      name: '草稿',
+      visible: false,
+      x: 2400,
+      y: 60,
+      width: 300,
+      height: 300
+    })
+
+    const scan = scanReplacementFields(graph)
+
+    expect(scan.boards).toEqual([
+      {
+        id: poster.id,
+        pageId: page.id,
+        name: '横版海报',
+        selected: true,
+        bounds: { x: 40, y: 60, width: 1280, height: 720 }
+      },
+      {
+        id: cover.id,
+        pageId: page.id,
+        name: '活动封面',
+        selected: true,
+        bounds: { x: 1400, y: 60, width: 900, height: 900 }
+      }
+    ])
+  })
 })

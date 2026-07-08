@@ -3,6 +3,7 @@ export {
   drawGroupBounds,
   drawHandle,
   drawHoverHighlight,
+  drawLinearGradientControls,
   drawNodeOutline,
   drawNodeSelection,
   drawParentFrameOutlines,

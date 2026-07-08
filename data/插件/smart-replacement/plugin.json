@@ -21,6 +21,7 @@
     "templates.read",
     "logoLibrary.read",
     "assets.read",
+    "export.image",
     "notifications.show"
   ]
 }

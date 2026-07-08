@@ -327,7 +327,15 @@ pub fn webdav_config_candidates() -> Vec<PathBuf> {
     if let Ok(path) = std::env::var("GAOTUYA_WEBDAV_CONFIG_PATH") {
         candidates.push(PathBuf::from(path));
     }
+    if let Ok(exe_path) = std::env::current_exe() {
+        if let Some(exe_dir) = exe_path.parent() {
+            candidates.push(exe_dir.join("../Resources/webdav-config.json"));
+            candidates.push(exe_dir.join("resources/webdav-config.json"));
+            candidates.push(exe_dir.join("webdav-config.json"));
+        }
+    }
     if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd.join("Resources/webdav-config.json"));
         candidates.push(cwd.join("../搞图鸭-资源管理后台/data/webdav-config.json"));
         candidates.push(cwd.join("data/webdav-config.json"));
         candidates.push(cwd.join("../../data/webdav-config.json"));
@@ -371,7 +379,10 @@ pub fn read_webdav_runtime_config() -> Result<WebDavRuntimeConfig, String> {
             reader_password,
         });
     }
-    Err("尚未找到 WebDAV 客户端配置，请先在资源管理后台保存 WebDAV 配置。".to_string())
+    Err(
+        "尚未找到内置 WebDAV 客户端配置：请确认打包资源 webdav-config.json 已随软件内置。"
+            .to_string(),
+    )
 }
 
 async fn fetch_webdav_bytes(
@@ -604,7 +615,9 @@ fn is_design_file_package_path(package_path: &str) -> bool {
     package_path
         .rsplit('.')
         .next()
-        .map(|extension| extension.eq_ignore_ascii_case("fig") || extension.eq_ignore_ascii_case("pen"))
+        .map(|extension| {
+            extension.eq_ignore_ascii_case("fig") || extension.eq_ignore_ascii_case("pen")
+        })
         .unwrap_or(false)
 }
 

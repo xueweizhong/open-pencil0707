@@ -1,4 +1,5 @@
 import type { SceneNode } from '@open-pencil/scene-graph'
+import { defaultNodeName } from '@open-pencil/scene-graph/node-defaults'
 
 import { canMakeBooleanSourceNode, hasVisibleStrokeSourceNode } from '#core/canvas/boolean'
 import { flattenNodesToVectorProps, outlineStrokeNodesToVectorProps } from '#core/canvas/flatten'
@@ -20,7 +21,7 @@ export function flattenSelected(
   selectedNodes: SceneNode[],
   options: FlattenOptions = {}
 ) {
-  const label = options.label ?? 'Flatten'
+  const label = options.label ?? defaultNodeName('VECTOR')
   const canFlattenNode =
     options.canFlattenNode ?? ((node: SceneNode) => canMakeBooleanSourceNode(node, ctx.graph))
   const vectorPropsFactory = options.vectorPropsFactory ?? flattenNodesToVectorProps
@@ -75,7 +76,7 @@ export function flattenSelected(
 
 export function outlineStrokeSelected(ctx: EditorContext, selectedNodes: SceneNode[]) {
   return flattenSelected(ctx, selectedNodes, {
-    label: 'Outline stroke',
+    label: '描边轮廓',
     canFlattenNode: (node) =>
       canMakeBooleanSourceNode(node, ctx.graph) && hasVisibleStrokeSourceNode(node, ctx.graph),
     vectorPropsFactory: outlineStrokeNodesToVectorProps

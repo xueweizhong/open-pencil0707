@@ -1,4 +1,5 @@
-import type { NodeType, SceneNode } from '@open-pencil/scene-graph'
+import type { SceneNode } from '@open-pencil/scene-graph'
+import { defaultNodeName } from '@open-pencil/scene-graph/node-defaults'
 
 import { DEFAULT_FRAME_FILL } from '#core/constants'
 
@@ -20,9 +21,6 @@ import type { EditorContext } from './types'
 export function createStructureActions(ctx: EditorContext) {
   const reorderActions = createStructureReorderActions(ctx)
   const stateActions = createStructureStateActions(ctx)
-  function defaultNodeName(type: NodeType): string {
-    return type.charAt(0) + type.slice(1).toLowerCase()
-  }
 
   function isTopLevel(parentId: string | null): boolean {
     return !parentId || parentId === ctx.graph.rootId || parentId === ctx.state.currentPageId
@@ -80,7 +78,7 @@ export function createStructureActions(ctx: EditorContext) {
   function outlineTextSelected(selectedNodes: SceneNode[]) {
     if (selectedNodes.length === 0 || selectedNodes.some((node) => node.type !== 'TEXT'))
       return null
-    return flattenSelectedImpl(ctx, selectedNodes, { label: 'Outline text' })
+    return flattenSelectedImpl(ctx, selectedNodes, { label: '文字轮廓' })
   }
 
   function outlineStrokeSelected(selectedNodes: SceneNode[]) {

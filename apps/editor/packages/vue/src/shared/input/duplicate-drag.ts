@@ -19,8 +19,9 @@ export function duplicateAndDrag(
     const source = editor.graph.getNode(id)
     if (!source) continue
     const parentId = source.parentId ?? editor.state.currentPageId
+    const copySuffix = panels.value.nodeCopyString || ' 副本'
     const clone = editor.graph.cloneTree(id, parentId, {
-      name: source.name + panels.value.nodeCopyString || ' copy'
+      name: source.name + copySuffix
     })
     if (!clone) continue
     newIds.push(clone.id)

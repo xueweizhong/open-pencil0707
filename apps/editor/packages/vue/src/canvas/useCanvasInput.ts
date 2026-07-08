@@ -17,6 +17,7 @@ import { createCanvasTransformInput } from '#vue/canvas/transform-input/use'
 import { resolveAutoLayoutHover } from '#vue/shared/input/auto-layout-hover'
 import { createClickCounter } from '#vue/shared/input/click-count'
 import { handleDrawMove, handleDrawUp } from '#vue/shared/input/draw'
+import { commitLinearGradientDrag, handleLinearGradientMove } from '#vue/shared/input/gradient'
 import { handleMoveMove, handleMoveUp } from '#vue/shared/input/move'
 import { handleNodeEditMove } from '#vue/shared/input/node-edit'
 import { setupPanZoom } from '#vue/shared/input/pan-zoom'
@@ -230,6 +231,11 @@ export function useCanvasInput(
       return
     }
 
+    if (d.type === 'linear-gradient') {
+      handleLinearGradientMove(d, cx, cy, editor)
+      return
+    }
+
     if (d.type === 'pen-drag') {
       handlePenDragMove(d, cx, cy, spaceHeld.value, e, editor)
       return
@@ -264,6 +270,7 @@ export function useCanvasInput(
       drag.value = null
       return
     } else if (d.type === 'resize') commitResizePreview(d, editor)
+    else if (d.type === 'linear-gradient') commitLinearGradientDrag(d, editor)
     else if (d.type === 'pen-drag') {
       const penState = editor.state.penState as
         | (typeof editor.state.penState & {

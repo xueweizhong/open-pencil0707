@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { createDocumentWriter } from '@/app/document/io/write'
+import { createDocumentWriter, selectDocumentWriteTarget } from '@/app/document/io/write'
 
 function createWriter() {
   const writes: Uint8Array[] = []
@@ -50,5 +50,16 @@ describe('createDocumentWriter', () => {
     await writer(bytes)
 
     expect(writes).toEqual([bytes])
+  })
+
+  test('uses desktop host bridge before Tauri fs for embedded editor file paths', () => {
+    expect(
+      selectDocumentWriteTarget({
+        hasFilePath: true,
+        hasFileHandle: false,
+        hasDesktopHostBridge: true,
+        isTauri: true
+      })
+    ).toBe('desktop-host')
   })
 })

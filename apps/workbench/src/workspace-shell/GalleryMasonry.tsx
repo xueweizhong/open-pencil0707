@@ -5,6 +5,15 @@ import type { GalleryCardItem } from './workspace-types';
 
 type GalleryCoverLoadState = 'idle' | 'loading' | 'loaded' | 'error';
 
+type GalleryImageCacheEntry = {
+  url?: string;
+  promise?: Promise<string | undefined>;
+  error?: true;
+};
+
+const galleryImageUrlCache = new Map<string, GalleryImageCacheEntry>();
+const galleryImageUrlCacheLimit = 120;
+
 function estimateCardHeight(aspectRatio: string) {
   const matched = aspectRatio.match(/^\s*([\d.]+)\s*\/\s*([\d.]+)\s*$/);
   if (!matched) {
@@ -136,8 +145,12 @@ export function GalleryMasonry({
 
 function GalleryCardCover({ item }: { item: GalleryCardItem }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const [imageUrl, setImageUrl] = useState<string>();
-  const [loadState, setLoadState] = useState<GalleryCoverLoadState>(item.image ? 'idle' : 'loaded');
+  const imageCacheKey = item.image ? getGalleryImageCacheKey(item.image) : undefined;
+  const cachedImageUrl = imageCacheKey ? galleryImageUrlCache.get(imageCacheKey)?.url : undefined;
+  const [imageUrl, setImageUrl] = useState<string | undefined>(cachedImageUrl);
+  const [loadState, setLoadState] = useState<GalleryCoverLoadState>(
+    item.image ? cachedImageUrl ? 'loaded' : 'idle' : 'loaded',
+  );
 
   useEffect(() => {
     const image = item.image;
@@ -148,14 +161,25 @@ function GalleryCardCover({ item }: { item: GalleryCardItem }) {
       return;
     }
 
+    const cacheKey = getGalleryImageCacheKey(image);
+    const cachedEntry = galleryImageUrlCache.get(cacheKey);
+    if (cachedEntry?.url) {
+      setImageUrl(cachedEntry.url);
+      setLoadState('loaded');
+      return;
+    }
+    if (cachedEntry?.error) {
+      setImageUrl(undefined);
+      setLoadState('error');
+      return;
+    }
+
     let cancelled = false;
-    let objectUrl: string | undefined;
     const loadPreview = async () => {
-      const desktopRuntime = getDesktopRuntime();
       try {
         setLoadState('loading');
-        const bytes = await readGalleryImageBytes(image, desktopRuntime);
-        if (!bytes) {
+        const url = await readGalleryImageUrlCached(image, cacheKey);
+        if (!url) {
           if (!cancelled) {
             setLoadState('error');
           }
@@ -164,8 +188,7 @@ function GalleryCardCover({ item }: { item: GalleryCardItem }) {
         if (cancelled) {
           return;
         }
-        objectUrl = URL.createObjectURL(new Blob([bytes], { type: getImageMimeType(getGalleryImagePath(image)) }));
-        setImageUrl(objectUrl);
+        setImageUrl(url);
       } catch {
         if (!cancelled) {
           setImageUrl(undefined);
@@ -178,9 +201,6 @@ function GalleryCardCover({ item }: { item: GalleryCardItem }) {
       void loadPreview();
       return () => {
         cancelled = true;
-        if (objectUrl) {
-          URL.revokeObjectURL(objectUrl);
-        }
       };
     }
 
@@ -195,11 +215,8 @@ function GalleryCardCover({ item }: { item: GalleryCardItem }) {
     return () => {
       cancelled = true;
       observer.disconnect();
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-      }
     };
-  }, [item.image]);
+  }, [imageCacheKey, item.image]);
 
   const showSkeleton = Boolean(item.image) && loadState !== 'loaded';
 
@@ -230,6 +247,52 @@ function GalleryCardCover({ item }: { item: GalleryCardItem }) {
       ) : null}
     </div>
   );
+}
+
+async function readGalleryImageUrlCached(
+  image: NonNullable<GalleryCardItem['image']>,
+  cacheKey: string,
+) {
+  const cachedEntry = galleryImageUrlCache.get(cacheKey);
+  if (cachedEntry?.url) {
+    return cachedEntry.url;
+  }
+  if (cachedEntry?.promise) {
+    return cachedEntry.promise;
+  }
+
+  const promise = readGalleryImageBytes(image, getDesktopRuntime())
+    .then((bytes) => {
+      if (!bytes) {
+        galleryImageUrlCache.set(cacheKey, { error: true });
+        return undefined;
+      }
+      const url = URL.createObjectURL(new Blob([bytes], { type: getImageMimeType(getGalleryImagePath(image)) }));
+      galleryImageUrlCache.set(cacheKey, { url });
+      pruneGalleryImageUrlCache();
+      return url;
+    })
+    .catch((error) => {
+      galleryImageUrlCache.set(cacheKey, { error: true });
+      throw error;
+    });
+
+  galleryImageUrlCache.set(cacheKey, { promise });
+  return promise;
+}
+
+function pruneGalleryImageUrlCache() {
+  while (galleryImageUrlCache.size > galleryImageUrlCacheLimit) {
+    const oldestKey = galleryImageUrlCache.keys().next().value;
+    if (!oldestKey) {
+      return;
+    }
+    const oldestEntry = galleryImageUrlCache.get(oldestKey);
+    if (oldestEntry?.url) {
+      URL.revokeObjectURL(oldestEntry.url);
+    }
+    galleryImageUrlCache.delete(oldestKey);
+  }
 }
 
 async function readGalleryImageBytes(
@@ -263,6 +326,13 @@ function getGalleryImagePath(image: NonNullable<GalleryCardItem['image']>) {
     return image.previewRelativePath;
   }
   return image.relativePath;
+}
+
+function getGalleryImageCacheKey(image: NonNullable<GalleryCardItem['image']>) {
+  if (image.kind === 'remote-template-preview') {
+    return `${image.kind}:${image.remoteDirPath}/${image.previewPath}`;
+  }
+  return `${image.kind}:${getGalleryImagePath(image)}`;
 }
 
 function getImageMimeType(relativePath: string) {

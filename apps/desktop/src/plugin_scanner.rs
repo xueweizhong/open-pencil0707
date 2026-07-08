@@ -107,13 +107,18 @@ pub fn reveal_plugin_directory(app: tauri::AppHandle) -> Result<(), String> {
     crate::desktop_runtime::reveal_in_finder(&plugins_root)
 }
 
-pub fn plugin_asset_response(app: &tauri::AppHandle, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
+pub fn plugin_asset_response(
+    app: &tauri::AppHandle,
+    request: Request<Vec<u8>>,
+) -> Response<Vec<u8>> {
     match read_plugin_asset(app, request.uri().path()) {
         Ok((bytes, content_type)) => Response::builder()
             .status(StatusCode::OK)
             .header(header::CONTENT_TYPE, content_type)
             .body(bytes)
-            .unwrap_or_else(|_| text_response(StatusCode::INTERNAL_SERVER_ERROR, "插件资源响应失败。")),
+            .unwrap_or_else(|_| {
+                text_response(StatusCode::INTERNAL_SERVER_ERROR, "插件资源响应失败。")
+            }),
         Err((status, message)) => text_response(status, &message),
     }
 }
@@ -132,7 +137,10 @@ fn read_plugin_asset(
         .ok_or_else(|| (StatusCode::BAD_REQUEST, "插件 id 非法。".to_string()))?;
     let relative_path = segments.collect::<Vec<_>>().join("/");
     if relative_path.is_empty() {
-        return Err((StatusCode::BAD_REQUEST, "插件资源路径不能为空。".to_string()));
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "插件资源路径不能为空。".to_string(),
+        ));
     }
 
     let plugins_root = crate::desktop_runtime::configured_directory(

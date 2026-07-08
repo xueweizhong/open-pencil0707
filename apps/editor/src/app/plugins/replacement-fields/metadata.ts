@@ -18,7 +18,15 @@ export function readReplacementBinding(node: SceneNode): ReplacementFieldBinding
     ) {
       return null
     }
-    return { fieldId: value.fieldId, target: value.target }
+    return {
+      fieldId: value.fieldId,
+      target: value.target,
+      name: typeof value.name === 'string' && value.name.trim() ? value.name : undefined,
+      aliases: Array.isArray(value.aliases)
+        ? value.aliases.filter((alias): alias is string => typeof alias === 'string' && alias.trim().length > 0)
+        : undefined,
+      required: typeof value.required === 'boolean' ? value.required : undefined
+    }
   } catch {
     return null
   }

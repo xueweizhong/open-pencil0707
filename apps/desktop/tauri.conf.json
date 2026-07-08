@@ -1,12 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "搞图鸭",
-  "version": "0.1.0",
+  "version": "2.0.0",
   "identifier": "com.gaotuya.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1400",
-    "beforeBuildCommand": "cd ../workbench && npm run build",
+    "beforeBuildCommand": "cd workbench && npm run build",
     "frontendDist": "../workbench/dist"
   },
   "app": {
@@ -34,10 +34,16 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "resources": [
-      "resources/electron/ai-background-remove-birefnet.py",
-      "../../infinite-canvas/canvas-agent"
-    ],
+    "resources": {
+      "../../build/runtime/macos/node": "bin/node",
+      "../../build/runtime/windows/node.exe": "bin/node.exe",
+      "../../build/bundled/editor": "editor",
+      "../../build/bundled/ai-studio": "ai-studio",
+      "../../build/bundled/webdav-config.json": "webdav-config.json",
+      "resources/macos/zh-Hans.lproj": "zh-Hans.lproj",
+      "resources/electron/ai-background-remove-birefnet.py": "resources/electron/ai-background-remove-birefnet.py",
+      "../../infinite-canvas/canvas-agent": "canvas-agent"
+    },
     "icon": [
       "icons/icon.png",
       "icons/icon.icns",

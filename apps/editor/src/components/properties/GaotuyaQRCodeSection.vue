@@ -47,12 +47,32 @@ function updateCornerRadius(value: string) {
   )
 }
 
+function updateTransparentBackground(transparentBackground: boolean) {
+  const current = data.value
+  const target = node.value
+  if (!current || !target) return
+  store.updateNodeWithUndo(
+    target.id,
+    {
+      pluginData: upsertGaotuyaPluginData(target.pluginData, GAOTUYA_QRCODE_KEY, {
+        ...current,
+        transparentBackground
+      })
+    },
+    'Toggle QR code transparent background'
+  )
+}
+
 function onValueChange(event: Event) {
   updateValue((event.target as HTMLInputElement).value)
 }
 
 function onCornerRadiusChange(event: Event) {
   updateCornerRadius((event.target as HTMLInputElement).value)
+}
+
+function onTransparentBackgroundChange(event: Event) {
+  updateTransparentBackground((event.target as HTMLInputElement).checked)
 }
 </script>
 
@@ -77,6 +97,16 @@ function onCornerRadiusChange(event: Event) {
           :value="data.cornerRadius"
           @change="onCornerRadiusChange"
         />
+      </label>
+      <label class="flex cursor-pointer items-center gap-2 text-xs text-surface">
+        <input
+          type="checkbox"
+          data-test-id="qrcode-transparent-background-checkbox"
+          class="accent-accent"
+          :checked="data.transparentBackground"
+          @change="onTransparentBackgroundChange"
+        />
+        透明背景
       </label>
     </div>
   </PanelSection>

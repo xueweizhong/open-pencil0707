@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 
 import { createEditor } from '@open-pencil/core/editor'
+import { computeLayout } from '@open-pencil/core/layout'
 
+import { clearAutoLayoutReorderPreview } from '#vue/shared/input/auto-layout'
 import { handleMoveMove, handleMoveUp, MOVE_DRAG_START_THRESHOLD_PX } from '#vue/shared/input/move'
 import { createSelectionMoveDrag } from '#vue/shared/input/select/move'
 import type { DragMove } from '#vue/shared/input/types'
@@ -92,5 +94,56 @@ describe('selection move drag threshold', () => {
 
     expect(editor.graph.getChildren(pageId).map((child) => child.id)).toEqual([node.id])
     expect([...editor.state.selectedIds]).toEqual([node.id])
+  })
+
+  test('previews auto-layout reorder so siblings make room while dragging', () => {
+    const editor = createEditor()
+    const pageId = editor.state.currentPageId
+    const frame = editor.graph.createNode('FRAME', pageId, {
+      name: 'Row',
+      x: 100,
+      y: 100,
+      width: 220,
+      height: 60,
+      layoutMode: 'HORIZONTAL',
+      primaryAxisSizing: 'FIXED',
+      counterAxisSizing: 'FIXED',
+      paddingTop: 10,
+      paddingRight: 10,
+      paddingBottom: 10,
+      paddingLeft: 10,
+      itemSpacing: 10
+    })
+    const first = editor.graph.createNode('RECTANGLE', frame.id, {
+      name: 'A',
+      width: 20,
+      height: 20
+    })
+    const second = editor.graph.createNode('RECTANGLE', frame.id, {
+      name: 'B',
+      width: 20,
+      height: 20
+    })
+    const third = editor.graph.createNode('RECTANGLE', frame.id, {
+      name: 'C',
+      width: 20,
+      height: 20
+    })
+    computeLayout(editor.graph, frame.id)
+
+    editor.select([first.id])
+    const drag = createSelectionMoveDrag(120, 120, 120, 120, editor, false)
+    if (drag.type !== 'move') throw new Error('Expected move drag')
+
+    handleMoveMove(drag, 200, 120, 124, 120, editor)
+
+    expect(editor.graph.getNode(frame.id)?.childIds).toEqual([second.id, third.id])
+    expect(editor.graph.getNode(second.id)?.x).toBe(10)
+    expect(editor.graph.getNode(third.id)?.x).toBe(40)
+
+    clearAutoLayoutReorderPreview(drag, editor)
+
+    expect(editor.graph.getNode(frame.id)?.childIds).toEqual([first.id, second.id, third.id])
+    expect(editor.graph.getNode(first.id)?.parentId).toBe(frame.id)
   })
 })

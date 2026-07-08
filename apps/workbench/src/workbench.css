@@ -1,6 +1,6 @@
 :root {
   color: #1f2328;
-  background: #ffffff;
+  background: #f6f6f6;
   font-family: "SF Pro Display", "SF Pro Text", "PingFang SC", "MiSans", system-ui, sans-serif;
 }
 
@@ -21,14 +21,14 @@ input {
 }
 
 .gtw-app-shell {
-  --gtw-bg: #ffffff;
+  --gtw-bg: #f6f6f6;
   --gtw-card: #ffffff;
-  --gtw-card-soft: #f7f7f8;
+  --gtw-card-soft: #f6f6f6;
   --gtw-text: #1f2328;
   --gtw-text-secondary: #6b7280;
   --gtw-text-tertiary: #9ca3af;
-  --gtw-border: #eceef1;
-  --gtw-hover: #f7f7f8;
+  --gtw-border: #e1e1e1;
+  --gtw-hover: #f6f6f6;
   --gtw-accent: #f29a2e;
   --gtw-accent-strong: #d97d14;
   --gtw-accent-soft: rgba(242, 154, 46, 0.16);
@@ -56,7 +56,7 @@ input {
   gap: 16px;
   border-right: 1px solid var(--gtw-border);
   padding: 14px 8px;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--gtw-bg);
 }
 
 .gtw-logo-badge {
@@ -142,8 +142,8 @@ input {
   height: 42px;
   border: 1px solid var(--gtw-border);
   border-radius: 16px;
-  background: #22211f;
-  color: #fffaf2;
+  background: #171717;
+  color: #ffffff;
   cursor: pointer;
   padding: 0 16px;
 }

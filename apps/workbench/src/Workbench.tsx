@@ -1,8 +1,10 @@
 import { CheckCircle2, CircleAlert, Info, Minus, Square, X, XCircle } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { useAppMessages, type AppMessage } from "./messages";
+import { embeddedAppUrls, isTauriDesktopRuntime } from "./embedded-app-urls.mjs";
 import { updateAppStorageRootSetting } from "./settings/app-settings-storage";
 import { readAppSettings, writeAppSettings } from "./settings/app-settings-storage";
+import { defaultProfileStatus } from "./settings/app-settings-types";
 import type { AppResolvedTheme, AppThemeMode } from "./settings/app-settings-types";
 import { getDesktopRuntime, type ProxyHttpRequest, type RemoveBackgroundDesktopRequest } from "./settings/file-system-provider";
 import { SettingsPage } from "./settings/SettingsPage";
@@ -25,10 +27,13 @@ import type { UnlistenFn } from "@tauri-apps/api/event";
 import type { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import "./workspace-shell/WorkspaceShell.css";
 
-const editorUrl = "http://127.0.0.1:1420/";
-const aiStudioUrl = "/ai-studio/canvas";
-const trustedAiStudioOrigin = "http://127.0.0.1:3000";
-const trustedEditorOrigin = "http://127.0.0.1:1420";
+const {
+  editorUrl,
+  aiStudioUrl,
+  trustedAiStudioOrigin,
+  trustedEditorOrigin,
+  editorMenuTargetOrigin,
+} = embeddedAppUrls();
 const embeddedThemeMessageType = "gaotuya:set-theme";
 const embeddedThemeRequestMessageType = "gaotuya:request-theme-mode";
 const embeddedAppContextMessageType = "gaotuya:app-context";
@@ -185,8 +190,9 @@ export function Workbench() {
 
   useEffect(() => {
     const isTrustedAiStudioOrigin = (origin: string) => origin === trustedAiStudioOrigin || origin === window.location.origin;
+    const isTrustedEditorOrigin = (origin: string) => isTrustedEmbeddedEditorOrigin(origin);
     const isTrustedDesktopRuntimeOrigin = (origin: string) =>
-      isTrustedAiStudioOrigin(origin) || origin === trustedEditorOrigin;
+      isTrustedAiStudioOrigin(origin) || isTrustedEditorOrigin(origin);
     const handleDesktopRuntimeRequest = async (event: MessageEvent) => {
       if (!isTrustedDesktopRuntimeOrigin(event.origin) || event.data?.type !== "gtw-desktop-runtime-request") return;
       const { id, method, payload } = event.data as {
@@ -198,29 +204,29 @@ export function Workbench() {
       try {
         if (method === "readCanvasAgentConfig") {
           const result = await getDesktopRuntime()?.readCanvasAgentConfig?.();
-          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: event.origin });
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: replyTargetOrigin(event.origin) });
           return;
         }
         if (method === "trackUsageEvent") {
           const trackPayload = payload as { kind?: string; detail?: Record<string, unknown> } | undefined;
           await getDesktopRuntime()?.trackUsageEvent?.(trackPayload?.kind || "", trackPayload?.detail);
-          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: { ok: true } }, { targetOrigin: event.origin });
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: { ok: true } }, { targetOrigin: replyTargetOrigin(event.origin) });
           return;
         }
         if (method === "removeImageBackground") {
           const result = await getDesktopRuntime()?.removeImageBackground?.(payload as RemoveBackgroundDesktopRequest);
           if (!result) throw new Error("工作台未提供本地抠图能力。");
-          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: event.origin, transfer: [result.bytes] });
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: replyTargetOrigin(event.origin), transfer: [result.bytes] });
           return;
         }
         if (method === "chooseDesignSavePath") {
           const result = await getDesktopRuntime()?.chooseDesignSavePath?.();
-          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: event.origin });
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: replyTargetOrigin(event.origin) });
           return;
         }
         if (method === "chooseDesignOpenPath") {
           const result = await getDesktopRuntime()?.chooseDesignOpenPath?.();
-          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: event.origin });
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: replyTargetOrigin(event.origin) });
           return;
         }
         if (method === "readAbsoluteFile") {
@@ -228,7 +234,7 @@ export function Workbench() {
           if (!bridgePayload?.path) throw new Error("读取设计文件缺少 path。");
           const result = await getDesktopRuntime()?.readAbsoluteFile?.(bridgePayload.path);
           if (!result) throw new Error("读取设计文件失败。");
-          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: event.origin, transfer: [result] });
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: replyTargetOrigin(event.origin), transfer: [result] });
           return;
         }
         if (method === "writeAbsoluteFile") {
@@ -236,23 +242,23 @@ export function Workbench() {
           if (!bridgePayload?.path || !bridgePayload.bytes) throw new Error("写入设计文件缺少 path 或 bytes。");
           await getDesktopRuntime()?.writeAbsoluteFile?.(bridgePayload.path, bridgePayload.bytes);
           void refreshDesignProjects();
-          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true }, { targetOrigin: event.origin });
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true }, { targetOrigin: replyTargetOrigin(event.origin) });
           return;
         }
         if (method === "proxyHttpRequest") {
           const result = await getDesktopRuntime()?.proxyHttpRequest?.(payload as ProxyHttpRequest);
           if (!result) throw new Error("工作台未提供桌面 HTTP 代理。");
-          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: event.origin, transfer: [result.body] });
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: replyTargetOrigin(event.origin), transfer: [result.body] });
           return;
         }
         if (method === "listDesignProjects") {
           const result = await getDesktopRuntime()?.listDesignProjects?.();
-          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: result ?? [] }, { targetOrigin: event.origin });
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: result ?? [] }, { targetOrigin: replyTargetOrigin(event.origin) });
           return;
         }
         if (method === "listPlugins") {
           const result = await getDesktopRuntime()?.listPlugins?.();
-          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: result ?? { plugins: [], errors: [] } }, { targetOrigin: event.origin });
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: result ?? { plugins: [], errors: [] } }, { targetOrigin: replyTargetOrigin(event.origin) });
           return;
         }
         if (method === "readPluginFile") {
@@ -260,17 +266,17 @@ export function Workbench() {
           if (!bridgePayload?.pluginId || !bridgePayload.relativePath) throw new Error("读取插件文件缺少 pluginId 或 relativePath。");
           const result = await getDesktopRuntime()?.readPluginFile?.(bridgePayload.pluginId, bridgePayload.relativePath);
           if (!result) throw new Error("读取插件文件失败。");
-          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: event.origin, transfer: [result] });
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: replyTargetOrigin(event.origin), transfer: [result] });
           return;
         }
         if (method === "revealPluginDirectory") {
           await getDesktopRuntime()?.revealPluginDirectory?.();
-          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: { ok: true } }, { targetOrigin: event.origin });
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: { ok: true } }, { targetOrigin: replyTargetOrigin(event.origin) });
           return;
         }
         if (method === "listLocalLogoAssets") {
           const result = await getDesktopRuntime()?.listLocalLogoAssets?.();
-          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: result ?? [] }, { targetOrigin: event.origin });
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: result ?? [] }, { targetOrigin: replyTargetOrigin(event.origin) });
           return;
         }
         if (method === "readLocalLogoAsset") {
@@ -278,12 +284,12 @@ export function Workbench() {
           if (!bridgePayload?.relativePath) throw new Error("读取 Logo 缺少 relativePath。");
           const result = await getDesktopRuntime()?.readLocalLogoAsset?.(bridgePayload.relativePath);
           if (!result) throw new Error("读取 Logo 文件失败。");
-          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: event.origin, transfer: [result] });
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: replyTargetOrigin(event.origin), transfer: [result] });
           return;
         }
         if (method === "listSystemFonts") {
           const result = await getDesktopRuntime()?.listSystemFonts?.();
-          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: result ?? [] }, { targetOrigin: event.origin });
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result: result ?? [] }, { targetOrigin: replyTargetOrigin(event.origin) });
           return;
         }
         if (method === "loadSystemFont") {
@@ -291,12 +297,12 @@ export function Workbench() {
           if (!bridgePayload?.family) throw new Error("加载系统字体缺少 family。");
           const result = await getDesktopRuntime()?.loadSystemFont?.(bridgePayload.family, bridgePayload.style || "Regular");
           if (!result) throw new Error("加载系统字体失败。");
-          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: event.origin, transfer: [result] });
+          event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: true, result }, { targetOrigin: replyTargetOrigin(event.origin), transfer: [result] });
           return;
         }
         throw new Error(`当前工作台暂不支持桌面能力：${method || "unknown"}`);
       } catch (error) {
-        event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: false, error: error instanceof Error ? error.message : String(error) }, { targetOrigin: event.origin });
+        event.source?.postMessage({ type: "gtw-desktop-runtime-response", id, ok: false, error: error instanceof Error ? error.message : String(error) }, { targetOrigin: replyTargetOrigin(event.origin) });
       }
     };
 
@@ -315,40 +321,40 @@ export function Workbench() {
         const relativePath = payload?.relativePath || "";
         if (method === "readFile") {
           const bytes = await runtime.readFile?.(key, relativePath);
-          event.source?.postMessage({ type: "gtw-local-directory-response", id, ok: true, result: bytes }, { targetOrigin: event.origin, transfer: bytes ? [bytes] : [] });
+          event.source?.postMessage({ type: "gtw-local-directory-response", id, ok: true, result: bytes }, { targetOrigin: replyTargetOrigin(event.origin), transfer: bytes ? [bytes] : [] });
           return;
         }
         if (method === "readTextFile") {
           const text = await runtime.readTextFile?.(key, relativePath);
-          event.source?.postMessage({ type: "gtw-local-directory-response", id, ok: true, result: text }, { targetOrigin: event.origin });
+          event.source?.postMessage({ type: "gtw-local-directory-response", id, ok: true, result: text }, { targetOrigin: replyTargetOrigin(event.origin) });
           return;
         }
         if (method === "writeFile") {
           if (!payload?.bytes) throw new Error("写入文件缺少 bytes。");
           await runtime.writeFile?.(key, relativePath, payload.bytes);
-          event.source?.postMessage({ type: "gtw-local-directory-response", id, ok: true }, { targetOrigin: event.origin });
+          event.source?.postMessage({ type: "gtw-local-directory-response", id, ok: true }, { targetOrigin: replyTargetOrigin(event.origin) });
           return;
         }
         if (method === "writeTextFile") {
           await runtime.writeTextFile?.(key, relativePath, payload?.content || "");
-          event.source?.postMessage({ type: "gtw-local-directory-response", id, ok: true }, { targetOrigin: event.origin });
+          event.source?.postMessage({ type: "gtw-local-directory-response", id, ok: true }, { targetOrigin: replyTargetOrigin(event.origin) });
           return;
         }
         if (method === "removeFile") {
           await runtime.removeFile?.(key, relativePath);
-          event.source?.postMessage({ type: "gtw-local-directory-response", id, ok: true }, { targetOrigin: event.origin });
+          event.source?.postMessage({ type: "gtw-local-directory-response", id, ok: true }, { targetOrigin: replyTargetOrigin(event.origin) });
           return;
         }
         throw new Error(`当前工作台暂不支持本地目录能力：${method || "unknown"}`);
       } catch (error) {
-        event.source?.postMessage({ type: "gtw-local-directory-response", id, ok: false, error: error instanceof Error ? error.message : String(error) }, { targetOrigin: event.origin });
+        event.source?.postMessage({ type: "gtw-local-directory-response", id, ok: false, error: error instanceof Error ? error.message : String(error) }, { targetOrigin: replyTargetOrigin(event.origin) });
       }
     };
 
     window.addEventListener("message", handleDesktopRuntimeRequest);
     window.addEventListener("message", handleLocalDirectoryRequest);
     const handleEmbeddedNavigation = (event: MessageEvent) => {
-      if (event.origin !== trustedEditorOrigin || event.data?.type !== embeddedNavigateHomeMessageType) return;
+      if (!isTrustedEditorOrigin(event.origin) || event.data?.type !== embeddedNavigateHomeMessageType) return;
       setPage("home");
     };
     const handleEmbeddedThemeRequest = (event: MessageEvent) => {
@@ -382,11 +388,11 @@ export function Workbench() {
             ai: currentSettings.editor.ai,
           },
         },
-        { targetOrigin: event.origin },
+        { targetOrigin: replyTargetOrigin(event.origin) },
       );
     };
     const handleEmbeddedEditorPreferences = (event: MessageEvent) => {
-      if (event.origin !== trustedEditorOrigin || event.data?.type !== embeddedEditorPreferencesMessageType) return;
+      if (!isTrustedEditorOrigin(event.origin) || event.data?.type !== embeddedEditorPreferencesMessageType) return;
       const autosaveEnabled = event.data?.editor?.autosaveEnabled;
       const aiSettings = event.data?.editor?.ai;
       if (typeof autosaveEnabled !== "boolean" && !aiSettings) return;
@@ -533,7 +539,7 @@ export function Workbench() {
       if (!data) return;
 
       if (data.type === pluginWindowOpenRequestMessageType) {
-        if (event.origin !== trustedEditorOrigin || !event.source) return;
+        if (!isTrustedEmbeddedEditorOrigin(event.origin) || !event.source) return;
         const pluginId = typeof data.pluginId === "string" ? data.pluginId : "";
         const url = typeof data.url === "string" ? data.url : "";
         const requestId = typeof data.id === "string" ? data.id : "";
@@ -617,7 +623,7 @@ export function Workbench() {
       }
 
       if (data.type === pluginWindowRelayMessageType) {
-        if (event.origin !== trustedEditorOrigin) return;
+        if (!isTrustedEmbeddedEditorOrigin(event.origin)) return;
         const pluginId = typeof data.pluginId === "string" ? data.pluginId : "";
         const bridge = pluginId ? pluginWindowsRef.current.get(pluginId) : undefined;
         if (!bridge || event.source !== bridge.editorSource) return;
@@ -945,7 +951,7 @@ export function Workbench() {
                   <img src={settings.profile.avatarDataUrl || "/gaotuya-trimmed.png"} alt="" className="gtw-topbar-avatar" />
                   <span className="gtw-topbar-user-copy">
                     <strong>{settings.profile.fullName || "搞图鸭"}</strong>
-                    <span>{settings.profile.department || "OpenPencil 工作台"}</span>
+                    <span>{settings.profile.department || defaultProfileStatus}</span>
                   </span>
                 </button>
               </div>
@@ -1120,12 +1126,20 @@ function postWindowMessage(source: MessageEventSource, message: unknown, targetO
   }
 }
 
+function replyTargetOrigin(origin: string) {
+  return origin === "null" ? "*" : origin;
+}
+
+function isTrustedEmbeddedEditorOrigin(origin: string) {
+  return origin === trustedEditorOrigin || origin === "gaotuya-editor://editor";
+}
+
 function postPluginWindowMessage(target: Window, message: unknown, targetOrigin?: string) {
   target.postMessage(message, targetOrigin && targetOrigin !== "null" ? targetOrigin : "*");
 }
 
 function isTauriDesktop() {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  return isTauriDesktopRuntime();
 }
 
 async function openNativePluginWindow(pluginId: string, url: string, name?: string, features?: string): Promise<{ label: string; window: WebviewWindow }> {
@@ -1398,6 +1412,7 @@ function EmbeddedAppPage({
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const initialUrlRef = useRef(buildEmbeddedAppUrl(url, themeMode, resolvedTheme));
   const targetOrigin = new URL(url, window.location.href).origin;
+  const messageTargetOrigin = appKey === "editor" ? editorMenuTargetOrigin : targetOrigin;
   const [iframeLoadVersion, setIframeLoadVersion] = useState(0);
   const iframeLoaded = iframeLoadVersion > 0;
 
@@ -1409,7 +1424,7 @@ function EmbeddedAppPage({
         themeMode,
         resolvedTheme,
       },
-      targetOrigin,
+      messageTargetOrigin,
     );
     iframeRef.current?.contentWindow?.postMessage(
       {
@@ -1428,7 +1443,7 @@ function EmbeddedAppPage({
           ai: editorPreferences.ai,
         },
       },
-      targetOrigin,
+      messageTargetOrigin,
     );
   };
 
@@ -1439,7 +1454,7 @@ function EmbeddedAppPage({
         type: embeddedOpenDesignFileMessageType,
         path: openFilePath,
       },
-      targetOrigin,
+      messageTargetOrigin,
     );
   };
 
@@ -1450,7 +1465,7 @@ function EmbeddedAppPage({
         type: embeddedCreateBlankDesignFileMessageType,
         path: blankFilePath,
       },
-      targetOrigin,
+      messageTargetOrigin,
     );
   };
 
@@ -1461,7 +1476,7 @@ function EmbeddedAppPage({
         type: embeddedFontLibraryChangedMessageType,
         version: fontLibraryVersion,
       },
-      targetOrigin,
+      messageTargetOrigin,
     );
   };
 
@@ -1484,7 +1499,8 @@ function EmbeddedAppPage({
   useEffect(() => {
     if (!onBlankFileCreated) return;
     const handleBlankFileCreated = (event: MessageEvent) => {
-      if (event.origin !== targetOrigin || event.data?.type !== embeddedBlankDesignFileCreatedMessageType) return;
+      const trustedOrigin = appKey === "editor" ? isTrustedEmbeddedEditorOrigin(event.origin) : event.origin === targetOrigin;
+      if (!trustedOrigin || event.data?.type !== embeddedBlankDesignFileCreatedMessageType) return;
       if (typeof event.data.error === "string") {
         console.warn("[workbench] 创建空白设计文件失败", event.data.error);
         return;
@@ -1494,7 +1510,7 @@ function EmbeddedAppPage({
     };
     window.addEventListener("message", handleBlankFileCreated);
     return () => window.removeEventListener("message", handleBlankFileCreated);
-  }, [onBlankFileCreated, targetOrigin]);
+  }, [appKey, onBlankFileCreated, targetOrigin]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1508,15 +1524,15 @@ function EmbeddedAppPage({
             type: embeddedAppMenuEventMessageType,
             id: event.payload,
           },
-          targetOrigin,
+          messageTargetOrigin,
         );
-        if (targetOrigin !== trustedEditorOrigin) return;
+        if (appKey !== "editor") return;
         iframeRef.current?.contentWindow?.postMessage(
           {
             type: embeddedMenuEventMessageType,
             id: event.payload,
           },
-          targetOrigin,
+          messageTargetOrigin,
         );
       }).then((fn) => {
         if (cancelled) {
@@ -1531,7 +1547,7 @@ function EmbeddedAppPage({
       cancelled = true;
       unlisten?.();
     };
-  }, [active, iframeLoaded, targetOrigin]);
+  }, [active, appKey, iframeLoaded, messageTargetOrigin]);
 
   return (
     <section className="gtw-embedded-app-page" aria-label={title}>

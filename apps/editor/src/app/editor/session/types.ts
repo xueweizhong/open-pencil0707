@@ -1,13 +1,14 @@
 import { createDefaultEditorState, type EditorState } from '@open-pencil/core/editor'
 
 import { loadAutosaveEnabledSetting } from '@/app/editor/session/autosave-storage'
+import { loadRulersVisibleSetting } from '@/app/editor/session/ruler-storage'
 import type { NodeEditState } from '@/app/editor/vector-edit/types'
 
 export function createInitialAppEditorState(pageId: string): AppEditorState {
   return {
     ...createDefaultEditorState(pageId),
     showUI: true,
-    showRulers: true,
+    showRulers: loadRulersVisibleSetting(),
     showRemoteCursors: true,
     activeRibbonTab: 'panels',
     panelMode: 'design',

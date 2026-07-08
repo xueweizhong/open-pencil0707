@@ -6,6 +6,7 @@ import type { SceneGraph, SceneNode } from '@open-pencil/scene-graph'
 import type {
   ReplacementFieldBindingTarget,
   ReplacementFieldDefinition,
+  ReplacementOutputBoard,
   ReplacementFieldPreview,
   ReplacementFieldScanResult,
   ReplacementFieldType
@@ -30,15 +31,26 @@ export function scanReplacementFields(graph: SceneGraph): ReplacementFieldScanRe
     const existingBinding = readReplacementBinding(node)
     if ((!node.visible || node.locked) && !existingBinding) continue
 
-    const name = normalizeDisplayName(candidate.defaultName, candidate.type, fields.length + 1)
+    const name = normalizeDisplayName(
+      existingBinding?.name ?? candidate.defaultName,
+      candidate.type,
+      fields.length + 1
+    )
     const fieldKey = `${candidate.type}:${normalizeFieldName(name)}`
     let field = existingBinding
       ? fields.find((item) => item.id === existingBinding.fieldId)
       : fieldsByKey.get(fieldKey)
     if (!field) {
-      field = createFieldDefinition(existingBinding?.fieldId ?? createFieldId(candidate.type, name, fields.length + 1), name, candidate.type)
+      field = createFieldDefinition(
+        existingBinding?.fieldId ?? createFieldId(candidate.type, name, fields.length + 1),
+        name,
+        candidate.type,
+        existingBinding
+      )
       fields.push(field)
       fieldsByKey.set(fieldKey, field)
+    } else if (existingBinding) {
+      applyBindingSettings(field, existingBinding)
     }
 
     bindings.push({
@@ -49,7 +61,7 @@ export function scanReplacementFields(graph: SceneGraph): ReplacementFieldScanRe
     previews.push(createFieldPreview(graph, node, field.id, existingBinding?.target ?? candidate.target))
   }
 
-  return { fields, bindings, previews }
+  return { fields, bindings, previews, boards: collectOutputBoards(graph) }
 }
 
 function replacementCandidateForNode(node: SceneNode): ScanCandidate | null {
@@ -83,20 +95,34 @@ function replacementCandidateForNode(node: SceneNode): ScanCandidate | null {
 function createFieldDefinition(
   id: string,
   name: string,
-  type: ReplacementFieldType
+  type: ReplacementFieldType,
+  binding?: ReturnType<typeof readReplacementBinding>
 ): ReplacementFieldDefinition {
-  return {
+  const field: ReplacementFieldDefinition = {
     id,
     name,
     type,
     replacement: {
       enabled: true,
-      aliases: [],
+      aliases: binding?.aliases ?? [],
+      required: binding?.required,
       textFillMode: type === 'text' ? 'fixed-size-auto-font' : undefined,
       logoMatchMode: type === 'logo' ? 'auto-by-name' : undefined,
       qrcodeKind: type === 'qrcode' ? 'url' : undefined
     }
   }
+  applyBindingSettings(field, binding)
+  return field
+}
+
+function applyBindingSettings(
+  field: ReplacementFieldDefinition,
+  binding?: ReturnType<typeof readReplacementBinding>
+) {
+  if (!binding) return
+  if (binding.name) field.name = binding.name
+  if (binding.aliases) field.replacement.aliases = binding.aliases
+  if (typeof binding.required === 'boolean') field.replacement.required = binding.required
 }
 
 function createFieldPreview(
@@ -132,6 +158,42 @@ function findPageForNode(graph: SceneGraph, node: SceneNode): SceneNode | null {
     current = current.parentId ? graph.getNode(current.parentId) : undefined
   }
   return null
+}
+
+function collectOutputBoards(graph: SceneGraph): ReplacementOutputBoard[] {
+  const boards: ReplacementOutputBoard[] = []
+  for (const page of graph.getPages()) {
+    for (const child of graph.getChildren(page.id)) {
+      if ((child.type !== 'FRAME' && child.type !== 'SECTION') || !child.visible) continue
+      const position = graph.getAbsolutePosition(child.id)
+      boards.push({
+        id: child.id,
+        pageId: page.id,
+        name: child.name || page.name,
+        selected: true,
+        bounds: {
+          x: position.x,
+          y: position.y,
+          width: child.width,
+          height: child.height
+        }
+      })
+    }
+    if (boards.some((board) => board.pageId === page.id)) continue
+    boards.push({
+      id: page.id,
+      pageId: page.id,
+      name: page.name,
+      selected: true,
+      bounds: {
+        x: page.x,
+        y: page.y,
+        width: page.width,
+        height: page.height
+      }
+    })
+  }
+  return boards
 }
 
 function normalizeDisplayName(name: string, type: ReplacementFieldType, index: number): string {

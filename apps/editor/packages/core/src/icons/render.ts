@@ -25,7 +25,7 @@ export function createIconFromPaths(
 
   for (const path of icon.paths) {
     const vector = graph.createNode('VECTOR', frame.id, {
-      name: 'path',
+      name: '路径',
       width: size,
       height: size,
       vectorNetwork: path.vectorNetwork

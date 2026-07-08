@@ -47,6 +47,10 @@ const rendererMethods: ThisType<SkiaRenderer> = {
     Overlays.drawNodeSelection(this, canvas, node, rotation, graph)
   },
 
+  drawLinearGradientControls(canvas: Canvas, node: SceneNode, graph: SceneGraph): void {
+    Overlays.drawLinearGradientControls(this, canvas, node, graph)
+  },
+
   drawSelectionLabels(
     canvas: Canvas,
     graph: SceneGraph,
@@ -147,6 +151,10 @@ const rendererMethods: ThisType<SkiaRenderer> = {
 
   drawComponentLabels(canvas: Canvas, graph: SceneGraph): void {
     Labels.drawComponentLabels(this, canvas, graph)
+  },
+
+  drawFrameLabels(canvas: Canvas, graph: SceneGraph, selectedIds: Set<string>): void {
+    Labels.drawFrameLabels(this, canvas, graph, selectedIds)
   },
 
   renderNode(

@@ -1,4 +1,6 @@
 import {
+  applyAutoLayoutReorderPreview,
+  clearAutoLayoutReorderPreview,
   computeAutoLayoutIndicator,
   computeAutoLayoutIndicatorForFrame
 } from '#vue/shared/input/auto-layout'
@@ -56,6 +58,20 @@ function setMovePreviewDelta(d: DragMove, dx: number, dy: number) {
   d.previewDy = dy
 }
 
+function updateMovePositionPreview(d: DragMove, dx: number, dy: number, editor: Editor) {
+  for (const [id, orig] of d.originals) {
+    const node = editor.graph.getNode(id)
+    if (!node) continue
+    const originalParentAbs = editor.graph.getAbsolutePosition(orig.parentId)
+    const currentParentAbs = node.parentId
+      ? editor.graph.getAbsolutePosition(node.parentId)
+      : { x: 0, y: 0 }
+    const x = originalParentAbs.x + orig.x + dx - currentParentAbs.x
+    const y = originalParentAbs.y + orig.y + dy - currentParentAbs.y
+    editor.graph.updateNodePositionPreview(id, Math.round(x), Math.round(y))
+  }
+}
+
 export function handleMoveMove(
   d: DragMove,
   cx: number,
@@ -78,11 +94,15 @@ export function handleMoveMove(
   if (d.autoLayoutParentId && !d.brokeFromAutoLayout) {
     if (isInsideAutoLayoutDragBounds(d.autoLayoutParentId, cx, cy, editor)) {
       computeAutoLayoutIndicator(d, cx, cy, editor)
+      applyAutoLayoutReorderPreview(d, editor)
+      setMovePreviewDelta(d, dx, dy)
+      updateMovePositionPreview(d, dx, dy, editor)
       editor.setSmartSpacingOverlay(null)
       return
     }
     d.brokeFromAutoLayout = true
     editor.setLayoutInsertIndicator(null)
+    clearAutoLayoutReorderPreview(d, editor)
   }
 
   const dropTarget = findMoveDropTarget(cx, cy, editor)
@@ -90,26 +110,24 @@ export function handleMoveMove(
 
   if (dropParent && dropParent.layoutMode !== 'NONE') {
     computeAutoLayoutIndicatorForFrame(dropParent, cx, cy, editor)
+    applyAutoLayoutReorderPreview(d, editor)
     editor.setDropTarget(dropParent.id)
     editor.setSmartSpacingOverlay(null)
     setMovePreviewDelta(d, dx, dy)
-    for (const [id, orig] of d.originals) {
-      editor.graph.updateNodePositionPreview(id, Math.round(orig.x + dx), Math.round(orig.y + dy))
-    }
+    updateMovePositionPreview(d, dx, dy, editor)
     editor.requestRepaint()
     return
   }
 
   editor.setLayoutInsertIndicator(null)
+  clearAutoLayoutReorderPreview(d, editor)
 
   const snapped = applyMoveSnap(d, dx, dy, editor)
   dx = snapped.dx
   dy = snapped.dy
   setMovePreviewDelta(d, dx, dy)
 
-  for (const [id, orig] of d.originals) {
-    editor.graph.updateNodePositionPreview(id, Math.round(orig.x + dx), Math.round(orig.y + dy))
-  }
+  updateMovePositionPreview(d, dx, dy, editor)
 
   editor.setDropTarget(dropTarget?.id ?? null)
   editor.requestRepaint()
@@ -142,6 +160,7 @@ function applyFinalPositions(d: DragMove, editor: Editor) {
 
 export function handleMoveUp(d: DragMove, editor: Editor) {
   if (!d.dragStarted) {
+    clearAutoLayoutReorderPreview(d, editor)
     editor.setLayoutInsertIndicator(null)
     editor.setSnapGuides([])
     editor.setSmartSpacingOverlay(null)
@@ -150,6 +169,7 @@ export function handleMoveUp(d: DragMove, editor: Editor) {
   }
 
   const indicator = editor.state.layoutInsertIndicator
+  clearAutoLayoutReorderPreview(d, editor)
   editor.setLayoutInsertIndicator(null)
   editor.setSnapGuides([])
   editor.setSmartSpacingOverlay(null)

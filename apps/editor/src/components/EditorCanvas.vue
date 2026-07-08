@@ -53,7 +53,8 @@ const { hitTestSectionTitle, hitTestComponentLabel, hitTestFrameTitle } = useCan
   canvasRef,
   store,
   {
-    layer: 'overlays'
+    layer: 'overlays',
+    showRulers: () => store.state.showRulers
   }
 )
 const {

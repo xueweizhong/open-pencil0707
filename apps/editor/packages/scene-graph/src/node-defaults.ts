@@ -1,6 +1,31 @@
 import { BLACK, DEFAULT_FONT_FAMILY, DEFAULT_STROKE_MITER_LIMIT } from './constants'
 import type { NodeType, SceneNode } from './types'
 
+const DEFAULT_NODE_NAMES: Record<NodeType, string> = {
+  CANVAS: '页面',
+  FRAME: '画框',
+  RECTANGLE: '矩形',
+  ROUNDED_RECTANGLE: '圆角矩形',
+  ELLIPSE: '椭圆',
+  TEXT: '文本',
+  LINE: '线条',
+  STAR: '星形',
+  POLYGON: '多边形',
+  VECTOR: '矢量',
+  BOOLEAN_OPERATION: '布尔组',
+  GROUP: '编组',
+  SECTION: '分区',
+  COMPONENT: '组件',
+  COMPONENT_SET: '组件集',
+  INSTANCE: '实例',
+  CONNECTOR: '连接线',
+  SHAPE_WITH_TEXT: '形状文本'
+}
+
+export function defaultNodeName(type: NodeType): string {
+  return DEFAULT_NODE_NAMES[type] ?? type.charAt(0) + type.slice(1).toLowerCase()
+}
+
 export function createDefaultNode(
   generateId: () => string,
   type: NodeType,
@@ -9,7 +34,7 @@ export function createDefaultNode(
   return {
     id: generateId(),
     type,
-    name: type.charAt(0) + type.slice(1).toLowerCase(),
+    name: defaultNodeName(type),
     parentId: null,
     childIds: [],
     x: 0,

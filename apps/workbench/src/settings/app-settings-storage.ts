@@ -2,6 +2,7 @@ import {
   appSettingsStorageKey,
   createDefaultAppSettings,
   createDirectorySettingsFromStorageRoot,
+  defaultProfileStatus,
   type AppDirectoryKey,
   type AppDirectorySetting,
   type AppSettings,
@@ -37,6 +38,23 @@ function readAISettings(
   };
 }
 
+function readProfileSettings(
+  value: Partial<AppSettings>['profile'] | undefined,
+  defaults: AppSettings['profile'],
+): AppSettings['profile'] {
+  const department = value?.department === 'OpenPencil 工作台' ? defaultProfileStatus : value?.department;
+  return {
+    ...defaults,
+    ...value,
+    department: typeof department === 'string' ? department : defaults.department,
+  };
+}
+
+function readUiScalePercent(value: unknown, defaults: AppSettings): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return defaults.uiScalePercent;
+  return Math.max(75, Math.min(150, Math.round(value)));
+}
+
 export function readAppSettings(storage = getBrowserStorage()): AppSettings {
   if (!storage) return createDefaultAppSettings();
   const raw = storage.getItem(appSettingsStorageKey);
@@ -70,10 +88,7 @@ export function readAppSettings(storage = getBrowserStorage()): AppSettings {
         parsed.closeWindowBehavior === 'hideToTray' || parsed.closeWindowBehavior === 'quitApp'
           ? parsed.closeWindowBehavior
           : defaults.closeWindowBehavior,
-      uiScalePercent:
-        typeof parsed.uiScalePercent === 'number' && Number.isFinite(parsed.uiScalePercent)
-          ? Math.max(75, Math.min(150, Math.round(parsed.uiScalePercent)))
-          : defaults.uiScalePercent,
+      uiScalePercent: readUiScalePercent(parsed.uiScalePercent, defaults),
       editor: {
         ...defaults.editor,
         ...parsed.editor,
@@ -83,7 +98,7 @@ export function readAppSettings(storage = getBrowserStorage()): AppSettings {
             : defaults.editor.autosaveEnabled,
         ai: readAISettings(parsed.editor, defaults.editor.ai),
       },
-      profile: { ...defaults.profile, ...parsed.profile },
+      profile: readProfileSettings(parsed.profile, defaults.profile),
       logo: { ...defaults.logo, ...parsed.logo },
       storageRoot,
       directories,

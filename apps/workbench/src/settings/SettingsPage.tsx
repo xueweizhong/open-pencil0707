@@ -18,6 +18,8 @@ import appPackage from '../../package.json';
 import {
   appDirectoryDefinitions,
   createDirectorySettingsFromStorageRoot,
+  defaultUiScalePercent,
+  profileStatusOptions,
   type AppDirectoryKey,
   type AppSettings,
   type AppThemeMode,
@@ -44,30 +46,21 @@ const themeOptions = [
   { value: 'auto', label: '跟随系统', description: '自动跟随系统主题切换', icon: Laptop },
 ] satisfies Array<{ value: AppThemeMode; label: string; description: string; icon: typeof Laptop }>;
 
-const uiScalePresets = [90, 100, 110, 125];
+const uiScalePresets = [defaultUiScalePercent, 90, 100, 110, 125];
 const closeWindowOptions = [
   { value: 'hideToTray', label: '隐藏到后台', description: '点关闭后保留进程，可从托盘或 Dock 重新打开。', icon: ShieldMinus },
   { value: 'quitApp', label: '直接退出应用', description: '点关闭后结束应用和本地后台能力。', icon: Power },
 ] satisfies Array<{ value: CloseWindowBehavior; label: string; description: string; icon: typeof ShieldMinus }>;
-const profileStatusOptions = ['今天也要加油鸭', '专注创作中', '灵感加载中', '正在做设计', '先喝口水再画'];
 const feedbackUrl = 'https://alidocs.dingtalk.com/i/nodes/YQBnd5ExVEGealgmf0pEoM038yeZqMmz?utm_scene=team_space&iframeQuery=viewId%3DqvGDAH2%26sheetId%3DhERWDMS';
 
 const releaseNotes = [
   {
     version: appPackage.version,
-    date: '2026-07-07',
+    date: '2026-07-08',
     items: [
-      'OpenPencil 已接入为新的设计编辑器底座。',
-      '工作台入口恢复旧版首页结构，并接入 AI Studio 子应用。',
-      '全局设置恢复个人资料、存储位置、外观和高级设置。',
-    ],
-  },
-  {
-    version: '0.0.0-beta',
-    date: '2026-07-05',
-    items: [
-      '全局设置页补齐个人资料、外观和版本信息结构。',
-      '应用主题与 UI 缩放支持全局同步。',
+      '搞图鸭工作台版本从 2.0.0 开始记录。',
+      '全局设置同步个人资料、状态、UI 缩放和版本信息。',
+      '工作台接入 OpenPencil 画布底座、AI Studio 和本地插件能力。',
     ],
   },
 ];
@@ -565,7 +558,7 @@ export function SettingsPage({
             <span className="gtw-settings-kicker">当前版本</span>
             <strong>v{appPackage.version}</strong>
           </div>
-          <span className="gtw-settings-release-tag">OpenPencil Workspace</span>
+          <span className="gtw-settings-release-tag">搞图鸭工作台</span>
         </div>
 
         <div className="gtw-settings-release-list">

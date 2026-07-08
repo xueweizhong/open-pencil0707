@@ -74,7 +74,7 @@ export const createSlice = defineTool({
     node.x = args.x
     node.y = args.y
     node.resize(args.width, args.height)
-    node.name = args.name ?? 'Slice'
+    node.name = args.name ?? '切片'
     node.fills = []
     if (args.parent_id) {
       const parent = figma.getNodeById(args.parent_id)

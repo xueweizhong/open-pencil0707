@@ -335,6 +335,70 @@ describe('renderText headless visual', () => {
     expect(darkPixels).toBeGreaterThan(500)
   })
 
+  test('centers CJK outline text in fixed-height text boxes', async () => {
+    const ck = await initCanvasKit()
+    const fontProvider = ck.TypefaceFontProvider.Make()
+    fontManager.attachProvider(ck, fontProvider)
+
+    const notoPath = repoPath('tests/fixtures/fonts/NotoSansSC-Regular.ttf')
+    const notoData = await Bun.file(notoPath).arrayBuffer()
+    fontProvider.registerFont(notoData, 'Noto Sans SC')
+    fontManager.markLoaded('Noto Sans SC', 'Regular', notoData)
+
+    const graph = new SceneGraph()
+    const page = graph.getPages()[0]
+    const node = graph.createNode('TEXT', page.id, {
+      text: '你好',
+      fontFamily: 'Noto Sans SC',
+      fontSize: 14,
+      fontWeight: 400,
+      lineHeight: 17,
+      textAlignVertical: 'CENTER',
+      width: 70,
+      height: 24,
+      fills: [{ type: 'SOLID', color: { r: 0, g: 0, b: 0, a: 1 }, opacity: 1, visible: true }]
+    })
+
+    const surface = expectDefined(ck.MakeSurface(70, 24), 'CanvasKit surface')
+    const renderer = new SkiaRendererClass(ck, surface)
+    renderer.viewportWidth = 70
+    renderer.viewportHeight = 24
+    renderer.dpr = 1
+    renderer.fontsLoaded = true
+    renderer.fontProvider = fontProvider
+
+    const canvas = surface.getCanvas()
+    canvas.clear(ck.TRANSPARENT)
+    renderText(renderer, canvas, expectDefined(graph.getNode(node.id), 'text node'))
+    surface.flush()
+
+    const image = surface.makeImageSnapshot()
+    const pixels = image.readPixels(0, 0, {
+      width: 70,
+      height: 24,
+      colorType: ck.ColorType.RGBA_8888,
+      alphaType: ck.AlphaType.Unpremul,
+      colorSpace: ck.ColorSpace.SRGB
+    })
+    image.delete()
+    surface.delete()
+
+    let top = 24
+    let bottom = -1
+    for (let y = 0; y < 24; y++) {
+      const row = y * 70 * 4
+      for (let x = 0; x < 70; x++) {
+        if (pixels[row + x * 4 + 3] === 0) continue
+        top = Math.min(top, y)
+        bottom = Math.max(bottom, y + 1)
+      }
+    }
+
+    expect(bottom).toBeGreaterThan(top)
+    const inkCenter = (top + bottom) / 2
+    expect(Math.abs(inkCenter - 12)).toBeLessThanOrEqual(1)
+  })
+
   test('renders linear gradient text through the canvas scene fill path', async () => {
     const ck = await initCanvasKit()
     const fontProvider = ck.TypefaceFontProvider.Make()
